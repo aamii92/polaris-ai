@@ -37,4 +37,7 @@ create or replace view periods as
 alter table predictions enable row level security;
 drop policy if exists "public read" on predictions;
 create policy "public read" on predictions for select using (true);
-grant select on periods to anon;
+-- Шинэ Supabase project-уудад эрх автоматаар олгогддоггүй тул шууд олгоно
+grant select, insert, update on public.predictions to service_role;
+grant select on public.predictions to anon, authenticated;
+grant select on public.periods to anon, authenticated, service_role;
