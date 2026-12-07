@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.env
+backend/.env
+data/raw/*.csv
+data/processed/dataset.csv
+data/processed/all_periods.csv
+node_modules/
+.next/
+.vercel/

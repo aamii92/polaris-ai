@@ -1,0 +1,135 @@
+# Polaris AI — Өгөгдөл татах ба загвар сургах заавар
+
+Нийт хугацаа: таны хийх ажил ~40 минут, GEE-ийн экспорт өөрөө 1–4 цаг ажиллана (тэр зуур бусад ажлаа хийнэ).
+
+---
+
+## Алхам 1. Google Earth Engine-д бүртгүүлэх (10 мин)
+
+1. https://code.earthengine.google.com руу Google акаунтаараа нэвтэрнэ.
+2. Cloud project-гүй бол бүртгүүлэх цонх гарна. **Unpaid usage → Academia & Research** (оюутан) сонгоно.
+3. **Create a new Google Cloud Project** → нэр нь жишээ нь `polaris-ai-2026`. Энэ ID-г тэмдэглэж ав.
+4. Асуултуудад хариулаад баталгаажуулна. Ихэвчлэн хэдхэн минутын дотор идэвхждэг.
+5. Багийн гишүүд нэг project-ийг хуваалцаж болно (Cloud Console → IAM хэсгээс хүн нэмнэ).
+
+## Алхам 2. Сумын хилийг HDX-ээс татах (5 мин)
+
+1. https://data.humdata.org/dataset/cod-ab-mng руу орно (*Mongolia – Subnational Administrative Boundaries*).
+2. **Shapefile (SHP) zip**-ийг татаж аваад задлана.
+3. Дотроос нь нэрэндээ **adm2** гэсэн 4–5 файлыг олно: `.shp`, `.shx`, `.dbf`, `.prj` (`.cpg` байвал мөн).
+   adm0 (улс) болон adm1 (аймаг)-ийг бүү ашигла.
+
+## Алхам 3. Хилийг GEE руу upload хийх (5 мин)
+
+1. Code Editor-ийн зүүн талын **Assets** таб → **NEW** → **Shape files** (Table upload).
+2. adm2-ийн `.shp .shx .dbf .prj` файлуудыг **хамтад нь** сонгоно.
+3. Asset ID: `mng_adm2` → **UPLOAD**.
+4. Баруун талын **Tasks** табаас явцыг харна (2–5 мин). Дууссаны дараа Assets-ээс `mng_adm2` дээр дарж
+   **Table ID**-г хуулна. Жишээ нь `projects/polaris-ai-2026/assets/mng_adm2`.
+
+> Upload амжилтгүй болбол скриптэд `USE_GAUL = true` гэж тохируулаад FAO GAUL-ийн хилийг түр ашиглаарай.
+
+## Алхам 4. Туршилтаар ажиллуулах (5 мин)
+
+1. Code Editor → **Scripts → NEW → File** → `polaris_export` нэртэй файл үүсгэнэ.
+2. `gee/01_gee_export.js`-ийн агуулгыг бүтнээр нь хуулж тавина.
+3. Дээд хэсэгт `SOUMS_ASSET`-ийн утгыг өөрийн Table ID-гаар солино. `TEST_MODE = true` хэвээр байна.
+4. **Run** дарна. **Console** дээр дараах зүйлсийг шалгана:
+   - **Сумын тоо** 330–340 орчим гарах
+   - **Эхний сумын талбарууд** дотор `ADM2_PCODE`, `ADM2_EN` (эсвэл `ADM2_MN`) байх
+   - **Туршилтын үр дүн**-д `ndvi` 0.05–0.7 хооронд, `p30` нь мм-ээр (жишээ нь 10–80), `t2m` нь 7-р сард 15–25°C орчим байх
+   - **Хэдэн үе** гэсэн мөрөнд 12 гарах
+   - Газрын зураг дээр NDVI давхарга харагдах
+
+## Алхам 5. Бүх оны экспортыг эхлүүлэх (5 мин + 1–4 цаг хүлээх)
+
+1. `TEST_MODE = false` болгоод **Run** дарна.
+2. **Tasks** таб дээр `polaris_2001` … `polaris_2026` гэсэн 26 task гарна. Тус бүрийн **RUN** товчийг дараад гарч ирсэн цонхонд **Run** дарна.
+3. Task-ууд дараалал үүсгэж зэрэг ажиллана. Нэг task 10–60 минут үргэлжилнэ.
+4. Task алдаа өгвөл (жишээ нь `Computation timed out` эсвэл `memory limit`) скриптэд `SCALE = 1000` гэж тохируулаад зөвхөн тэр оныг дахин ажиллуулна.
+   Тухайлбал давталтыг түр `for (var y = 2007; y <= 2007; y++)` болгож болно.
+
+## Алхам 6. CSV-г компьютер руугаа татах
+
+Google Drive → `polaris_gee` хавтас → 26 CSV-г бүгдийг нь татаж аваад төслийн **`data/raw/`** хавтсанд хуулна.
+Нийт ~100,000 мөр гарна (339 сум × 12 үе × 26 жил).
+
+## Алхам 7. Шошго, feature үүсгэж, загвар сургах
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    Mac/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+
+python src/build_dataset.py   # → data/processed/dataset.csv (VCI, шошго, feature)
+python src/train.py           # → reports/metrics.md, models/best_model.joblib, data/processed/predictions.csv
+```
+
+`build_dataset.py` ажиллахад дараах зүйлсийг хэвлэнэ. Эдгээрийг заавал шалгаарай:
+- **Хуваалт × ангилал хүснэгт.** Хүнд ган ойролцоогоор 10–25% байх нь хэвийн.
+- **Жил бүрийн Хүнд гангийн хувь.** Монголд ган ихтэй байсан гэж мэдэгдсэн жилүүд (жишээ нь 2002, 2007, 2015, 2017) өндөр гарч байвал өгөгдөл зөв гэсэн сайн шинж.
+- **Найдвартай бус (говийн) сумын тоо.**
+
+`reports/metrics.md` нь CP2-ийн үнэлгээний тайланд шууд орох материал: baseline-тай харьцуулалт, confusion matrix, хамгийн нөлөөтэй хүчин зүйлс.
+
+---
+
+## Файлууд
+
+| Файл | Үүрэг |
+|---|---|
+| `gee/01_gee_export.js` | GEE: NDVI (QA + газрын бүрхэвчийн маск), ERA5-Land хур тунадас 30/60/90 хоног, температур, хөрсний чийгийг сумаар дундажлаж Drive руу экспортлох |
+| `src/build_dataset.py` | VCI (p5/p95 зөвхөн 2001–2019 оноор), z-score аномали, lag 1–3, t+2 шошго, хугацааны хуваалт |
+| `src/train.py` | Persistence baseline, RF, XGBoost (classifier + regressor), Хүнд гангийн босгыг val дээр тааруулах, test/2026 дээр үнэлэх |
+| `CLAUDE.md` | Claude-д (VS Code) зориулсан төслийн дүрэм |
+
+---
+
+# Backend (FastAPI + Supabase + Gemini)
+
+## Алхам 8. Supabase тохируулах (10 мин)
+1. https://supabase.com → GitHub-аараа нэвтэрч **New project** үүсгэнэ (нэр: `polaris-ai`, бүс: Singapore эсвэл Tokyo, нууц үгээ хадгал).
+2. Зүүн цэс **SQL Editor → New query** → `supabase/schema.sql`-ийн агуулгыг тавиад **Run**.
+3. **Project Settings → API** хэсгээс 3 утгыг хуулна: `Project URL`, `anon public` key, `service_role` key.
+
+## Алхам 9. Gemini API key авах (3 мин)
+https://aistudio.google.com/apikey → **Create API key**. Үнэгүй түвшин хангалттай.
+
+## Алхам 10. `.env` файл бөглөх
+`backend/.env.example`-ийг `backend/.env` нэртэй хуулж, дээрх утгуудаа бичнэ. **`.env`-ийг хэзээ ч GitHub руу push хийхгүй** (`.gitignore`-д орсон).
+
+## Алхам 11. Таамаглалыг Supabase руу оруулах
+```bash
+python scripts/upload_supabase.py
+```
+
+## Алхам 12. Backend-ийг локал ажиллуулах
+```bash
+pip install -r backend/requirements.txt
+cd backend
+uvicorn main:app --reload
+```
+http://127.0.0.1:8000/docs нээгдэж, бүх API-г хөтөч дээрээс туршиж болно:
+
+| Endpoint | Үүрэг |
+|---|---|
+| `GET /api/periods` | Сонгох боломжтой (он, үе)-ийн жагсаалт |
+| `GET /api/map?year=2025&doy=193` | Тухайн үеийн бүх сумын одоогийн ба таамагласан ангилал |
+| `GET /api/soum/{soum_id}?year=&doy=` | Сумын дэлгэрэнгүй, тухайн оны VCI-ийн түүх, нүүж болох 5 хөрш сум |
+| `POST /api/advice` | Gemini-ийн монгол хэлээр бичсэн зөвлөгөө + hallucination шалгалтын дүн |
+
+`.env` дотор `SUPABASE_URL` хоосон бол backend `data/processed/predictions.csv`-ээс уншина. Supabase-гүйгээр ч хөгжүүлж болно.
+
+## Алхам 13. Hallucination шалгалт (багшийн шаардлага)
+```bash
+python scripts/hallucination_check.py --n 20
+```
+→ `reports/hallucination_check.md`. Хариулт дахь тоо бүр JSON-той таарч байгаа эсэхийг шалгана.
+Апп дотор ч энэ шалгалт автоматаар ажилладаг. Gemini JSON-д байхгүй тоо бичвэл тэр хариултыг харуулахгүй, оронд нь загварт суурилсан текстийг харуулна.
+
+## Нүүдлийн оноо
+`оноо = 0.5 × (1 − таамагласан эрсдэл) + 0.3 × хур тунадас/хэвийн + 0.2 × ойрын байдал` (`backend/recommend.py`).
+Нүүдэл бэлтгэхэд цаг хугацаа шаардлагатай тул **таамагласан** (t+2) эрсдэлийг ашиглана. Эрсдэл нь одоогийн сумаас өндөр, эсвэл найдвартай бус (говийн) сумдыг санал болгохгүй.
+
+## Сумын хил (frontend-д)
+`gee/02_export_soums_geojson.js`-ийг GEE дээр ажиллуулж, гарсан `soums.geojson`-ийг `frontend/public/`-д хуулна.
