@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from data import COLUMNS, _clean  # noqa: E402
+from data import COLUMNS, _clean, supabase_headers  # noqa: E402
 
 
 def load_env(path: Path):
@@ -45,7 +45,7 @@ def main():
     print(f"{len(rows):,} мөр upload хийнэ…")
 
     endpoint = url.rstrip("/") + "/rest/v1/predictions"
-    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+    headers = {**supabase_headers(key), "Content-Type": "application/json",
                "Prefer": "resolution=merge-duplicates,return=minimal"}
     batch = 1000
     for i in range(0, len(rows), batch):

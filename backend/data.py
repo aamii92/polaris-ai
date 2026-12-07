@@ -51,10 +51,18 @@ class CsvStore:
         return sorted([r for r in self.by_soum.get(soum_id, []) if r["year"] == year], key=lambda r: r["doy"])
 
 
+def supabase_headers(key: str) -> dict:
+    """Шинэ (sb_publishable_/sb_secret_) key-г зөвхөн apikey толгойд, хуучин JWT key-г хоёуланд нь"""
+    h = {"apikey": key}
+    if not key.startswith("sb_"):
+        h["Authorization"] = f"Bearer {key}"
+    return h
+
+
 class SupabaseStore:
     def __init__(self, url: str, key: str):
         self.base = url.rstrip("/") + "/rest/v1/"
-        self.headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+        self.headers = supabase_headers(key)
 
     def _get(self, table: str, params: dict):
         q = urllib.parse.urlencode(params)
