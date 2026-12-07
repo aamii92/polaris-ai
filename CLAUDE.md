@@ -15,3 +15,7 @@ Stack: GEE Code Editor (gee/01_gee_export.js) → Google Drive CSV → data/raw/
 - Таамаглалыг офлайнаар тооцож Supabase-д хадгална; API загвар ачаалахгүй
 - Түлхүүрүүд .env-д. UI монгол хэлээр. Нүүдлийн зөвлөмжид disclaimer заавал
 - Gemini-д зөвхөн JSON өгнө, хариулт дахь тоо бүр JSON-той таарах ёстой (hallucination check)
+
+## Бүтэц
+gee/ (GEE скриптүүд) · src/ (өгөгдөл, сургалт) · backend/ (FastAPI: data.py, recommend.py, advisor.py, main.py)
+· scripts/ (Supabase upload, hallucination check) · supabase/schema.sql · frontend/ (Next.js App Router, JS, react-leaflet)

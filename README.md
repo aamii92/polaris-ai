@@ -133,3 +133,41 @@ python scripts/hallucination_check.py --n 20
 
 ## Сумын хил (frontend-д)
 `gee/02_export_soums_geojson.js`-ийг GEE дээр ажиллуулж, гарсан `soums.geojson`-ийг `frontend/public/`-д хуулна.
+
+---
+
+# Frontend (Next.js + Leaflet)
+
+## Алхам 14. Локал ажиллуулах
+Node.js 20+ суусан байх шаардлагатай (https://nodejs.org → LTS).
+```bash
+cd frontend
+copy .env.example .env.local      # Mac/Linux: cp .env.example .env.local
+npm install
+npm run dev
+```
+http://localhost:3000 нээгдэнэ. Backend (`uvicorn main:app --reload`) зэрэг ажиллаж байх ёстой.
+
+- `soums.geojson`-ийг `frontend/public/`-д хуулбал сумдыг хилээр нь будна. Хуулаагүй үед төвийн цэгээр зурна.
+- Апп-д байгаа боломжууд:
+  - Малчин / Тариаланч горим
+  - Одоогийн байдал болон 1 сарын дараах таамгийг сэлгэх
+  - 2001–2026 оны үеүүдийг гулсуураар сонгох
+  - Сум дээр дарахад дэлгэрэнгүй мэдээлэл болон VCI-ийн график гарах
+  - Нүүж болох 5 сумыг зураг дээр шугамаар харуулах
+  - Gemini зөвлөгөө авах (hallucination шалгалтын дүнтэй)
+
+## Алхам 15. Vercel дээр deploy хийх
+Нэг GitHub repo-гоос **2 тусдаа Vercel project** үүсгэнэ:
+
+| Project | Root Directory | Environment Variables |
+|---|---|---|
+| `polaris-api` | `backend` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CORS_ORIGINS` |
+| `polaris-ai` | `frontend` | `NEXT_PUBLIC_API_URL` = backend-ийн Vercel URL |
+
+1. vercel.com → GitHub-аар нэвтэрнэ → **Add New → Project** → `polaris-ai` repo → **Root Directory**: `backend` → env-үүдийг оруулаад **Deploy**.
+   Ажилласан эсэхийг шалгах: `https://<backend>.vercel.app/api/health` → `{"ok": true}`.
+2. Мөн repo-г дахин нэмж, **Root Directory**: `frontend`, `NEXT_PUBLIC_API_URL`-д 1-р алхмын URL-ийг бичээд **Deploy**.
+3. Frontend-ийн URL гарсны дараа backend-ийн `CORS_ORIGINS`-д тэр URL-ийг бичээд backend-ийг **Redeploy** хийнэ.
+
+Vercel дээр Python backend асуудал гаргавал backend-ийг render.com дээр байршуулж болно. Render дээр Web Service үүсгэж, Root Directory-г `backend`, Start Command-ийг `uvicorn main:app --host 0.0.0.0 --port $PORT` гэж тохируулна.
