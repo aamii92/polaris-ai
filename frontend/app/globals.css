@@ -45,7 +45,9 @@ h1, h2, h3, h4 { margin: 0; }
   border-radius: 10px; padding: 8px 12px; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: grid; gap: 3px; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
 .legend b { float: right; margin-left: 14px; }
-.rec-label { font-weight: 600; font-size: 12px; }
+.leaflet-tooltip.rec-num { background: transparent; border: 0; box-shadow: none; padding: 0;
+  font-weight: 800; font-size: 11px; color: #1d4ed8; }
+.leaflet-tooltip.rec-num::before { display: none; }
 
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow-y: auto; max-height: calc(100vh - 200px); }
 .panel-empty { padding: 28px 22px; }

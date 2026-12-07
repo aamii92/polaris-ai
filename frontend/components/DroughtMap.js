@@ -107,8 +107,9 @@ export default function DroughtMap({ soums, view, selectedId, onSelect, recommen
           pathOptions={{ color: "#1d4ed8", fillColor: "#ffffff", fillOpacity: 1, weight: 3 }}
           eventHandlers={{ click: () => onSelect(r.soum_id) }}
         >
-          <Tooltip permanent direction="top" offset={[0, -8]} className="rec-label">
-            {i + 1}. {r.soum_name}
+          <Tooltip permanent direction="center" className="rec-num">{i + 1}</Tooltip>
+          <Tooltip direction="top" offset={[0, -10]}>
+            {i + 1}. <b>{r.soum_name}</b> · {r.distance_km} км · эрсдэл {r.risk_pct}%
           </Tooltip>
         </CircleMarker>
       ))}
