@@ -18,6 +18,12 @@ export const api = {
   map: (year, doy) => request(`/api/map?year=${year}&doy=${doy}`),
   soum: (id, year, doy, radiusKm) =>
     request(`/api/soum/${encodeURIComponent(id)}?year=${year}&doy=${doy}&radius_km=${radiusKm}`),
+  chat: (body) =>
+    request("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   advice: (body) =>
     request("/api/advice", {
       method: "POST",

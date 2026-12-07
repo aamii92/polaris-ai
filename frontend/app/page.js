@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { CLASSES, NO_DATA, fmtDate, fmtPeriod } from "../lib/format";
 import SoumPanel from "../components/SoumPanel";
@@ -20,8 +20,6 @@ export default function Home() {
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [radiusKm, setRadiusKm] = useState(200);
-  const [advice, setAdvice] = useState(null);
-  const [adviceLoading, setAdviceLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const period = periods[idx];
@@ -38,7 +36,6 @@ export default function Home() {
   }, [period]);
 
   useEffect(() => {
-    setAdvice(null);
     if (!period || !selectedId) { setDetail(null); return; }
     setDetailLoading(true);
     api.soum(selectedId, period.year, period.doy, radiusKm)
@@ -46,17 +43,6 @@ export default function Home() {
       .catch((e) => { setDetail(null); setError(e.message); })
       .finally(() => setDetailLoading(false));
   }, [period, selectedId, radiusKm]);
-
-  const getAdvice = useCallback(() => {
-    if (!period || !selectedId) return;
-    setAdviceLoading(true);
-    api.advice({ soum_id: selectedId, year: period.year, doy: period.doy, role, radius_km: radiusKm })
-      .then(setAdvice)
-      .catch((e) => setError(e.message))
-      .finally(() => setAdviceLoading(false));
-  }, [period, selectedId, role, radiusKm]);
-
-  useEffect(() => setAdvice(null), [role]);
 
   const counts = useMemo(() => {
     const c = { 0: 0, 1: 0, 2: 0 };
@@ -141,9 +127,6 @@ export default function Home() {
             role={role}
             radiusKm={radiusKm}
             setRadiusKm={setRadiusKm}
-            advice={advice}
-            adviceLoading={adviceLoading}
-            onAdvice={getAdvice}
             onSelect={setSelectedId}
           />
         </aside>

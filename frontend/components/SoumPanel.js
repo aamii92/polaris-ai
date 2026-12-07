@@ -1,6 +1,7 @@
 "use client";
-import { classInfo, fmtDate, miniMarkdown, pct } from "../lib/format";
+import { classInfo, fmtDate, pct } from "../lib/format";
 import VciChart from "./VciChart";
+import ChatBox from "./ChatBox";
 
 function Badge({ cls, big }) {
   const c = classInfo(cls);
@@ -11,7 +12,7 @@ function Badge({ cls, big }) {
   );
 }
 
-export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm, advice, adviceLoading, onAdvice, onSelect }) {
+export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm, onSelect }) {
   if (loading && !detail) return <div className="panel-empty">Ачаалж байна…</div>;
   if (!detail)
     return (
@@ -86,24 +87,11 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
         </>
       )}
 
-      <div className="advice">
-        <button className="primary" onClick={onAdvice} disabled={adviceLoading}>
-          {adviceLoading ? "Зөвлөгөө бэлдэж байна…" : `✨ ${role === "herder" ? "Малчинд" : "Тариаланчид"} зориулсан зөвлөгөө`}
-        </button>
-        {advice && (
-          <div className="advice-box">
-            <div dangerouslySetInnerHTML={{ __html: miniMarkdown(advice.text) }} />
-            <div className="advice-meta">
-              <span className={advice.check?.ok ? "ok" : "bad"}>
-                {advice.check?.ok ? "✓ Бүх тоо загварын өгөгдөлтэй таарсан" : "⚠ Тоо таараагүй"}
-              </span>
-              <span>{advice.source === "gemini" ? "Gemini AI" : "Загварт суурилсан текст"}</span>
-            </div>
-          </div>
-        )}
-        {role === "herder" && <p className="disclaimer">⚠ {advice?.disclaimer ||
-          "Энэ нь шийдвэр гаргахад туслах мэдээлэл бөгөөд албан ёсны зөвшөөрөл, заавар биш. Отор нүүдэл хийхээс өмнө орон нутгийн засаг захиргаа, бэлчээрийн даацыг заавал тодруулна уу."}</p>}
-      </div>
+      <ChatBox key={`${s.soum_id}-${s.year}-${s.doy}-${role}`} soum={s} role={role} radiusKm={radiusKm} />
+      {role === "herder" && (
+        <p className="disclaimer">⚠ Энэ нь шийдвэр гаргахад туслах мэдээлэл бөгөөд албан ёсны зөвшөөрөл, заавар биш.
+          Отор нүүдэл хийхээс өмнө орон нутгийн засаг захиргаа, бэлчээрийн даацыг заавал тодруулна уу.</p>
+      )}
     </div>
   );
 }

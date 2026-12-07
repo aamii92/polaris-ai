@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from data import get_store
 from recommend import recommend, DEFAULT_RADIUS_KM
-from advisor import advise, CLASS_MN
+from advisor import advise, chat, CLASS_MN, SUGGESTED_QUESTIONS
 
 app = FastAPI(title="Polaris AI API", version="0.1")
 app.add_middleware(
@@ -79,3 +79,40 @@ def advice(req: AdviceRequest):
         raise HTTPException(400, "role нь herder эсвэл farmer байна")
     origin, rows = _find(req.year, req.doy, req.soum_id)
     return advise(origin, recommend(origin, rows, req.radius_km), req.role)
+
+
+class ChatMessage(BaseModel):
+    role: str          # user | assistant
+    text: str
+
+
+class ChatRequest(BaseModel):
+    soum_id: str
+    year: int
+    doy: int
+    role: str = "herder"
+    question: str
+    history: list[ChatMessage] = []
+    radius_km: float = DEFAULT_RADIUS_KM
+
+
+@app.get("/api/chat/suggestions")
+def chat_suggestions(role: str = "herder"):
+    return SUGGESTED_QUESTIONS.get(role, SUGGESTED_QUESTIONS["herder"])
+
+
+@app.post("/api/chat")
+def chat_endpoint(req: ChatRequest):
+    q = req.question.strip()
+    if not q:
+        raise HTTPException(400, "Асуултаа бичнэ үү")
+    if len(q) > 500:
+        raise HTTPException(400, "Асуулт хэт урт байна (500 тэмдэгтээс бага)")
+    if req.role not in ("herder", "farmer"):
+        raise HTTPException(400, "role нь herder эсвэл farmer байна")
+    origin, rows = _find(req.year, req.doy, req.soum_id)
+    recs = recommend(origin, rows, req.radius_km) if req.role == "herder" else []
+    hist = get_store().soum_history(req.soum_id, req.year)
+    res = chat(origin, recs, req.role, q, [m.model_dump() for m in req.history[-6:]], hist)
+    res.pop("facts", None)
+    return res
