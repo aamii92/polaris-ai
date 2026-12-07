@@ -20,12 +20,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from data import COLUMNS, _clean, supabase_headers  # noqa: E402
 
 
-def load_env(path: Path):
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if "=" in line and not line.strip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip())
+from env import load_env  # noqa: E402
 
 
 def main():

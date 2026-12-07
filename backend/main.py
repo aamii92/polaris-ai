@@ -4,6 +4,10 @@ Polaris AI — FastAPI backend.
 Vercel:  backend хавтсыг Root Directory болгон deploy хийнэ (main.py дахь `app`-ийг автоматаар танина).
 """
 import os
+
+from env import load_env
+load_env()
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
