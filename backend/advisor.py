@@ -181,8 +181,8 @@ def _fallback_answer(question: str, f: dict) -> str:
     return _fallback_text(f)
 
 
-def chat(origin: dict, recs: list, role: str, question: str, history: list, soum_history=None) -> dict:
-    facts = build_facts(origin, recs, role, history=soum_history, n_recs=5)
+def run_chat(system: str, facts: dict, question: str, history: list, fallback) -> dict:
+    """Gemini-ээр хариулуулж, тоог шалгана. Зөрвөл нэг удаа засуулна, бүтэхгүй бол fallback(question, facts)."""
     contents = []
     for m in (history or [])[-6:]:
         contents.append({"role": "model" if m.get("role") == "assistant" else "user",
@@ -193,21 +193,26 @@ def chat(origin: dict, recs: list, role: str, question: str, history: list, soum
     text, source = None, "fallback"
     if os.getenv("GEMINI_API_KEY"):
         try:
-            text, source = _gemini(CHAT_SYSTEM_PROMPT, contents, 700), "gemini"
+            text, source = _gemini(system, contents, 800), "gemini"
             chk = check_numbers(text, facts, question)
             if not chk["ok"]:          # нэг удаа засуулж дахин асууна
                 fix = (f"Таны хариултад ӨГӨГДӨЛ-д байхгүй тоо байна: {chk['unmatched']}. "
                        "Зөвхөн ӨГӨГДӨЛ-ийн тоог ашиглан хариултаа дахин бич.")
                 contents += [{"role": "model", "parts": [{"text": text}]},
                              {"role": "user", "parts": [{"text": fix}]}]
-                text, source = _gemini(CHAT_SYSTEM_PROMPT, contents, 700), "gemini_retry"
+                text, source = _gemini(system, contents, 800), "gemini_retry"
         except Exception as e:
             print("Gemini error:", e)
             text = None
     if text is None:
-        text, source = _fallback_answer(question, facts), "fallback"
+        text, source = fallback(question, facts), "fallback"
     check = check_numbers(text, facts, question)
     if not check["ok"] and source.startswith("gemini"):
-        text, source = _fallback_answer(question, facts), "fallback_after_check"
+        text, source = fallback(question, facts), "fallback_after_check"
         check = check_numbers(text, facts, question)
     return {"text": text, "source": source, "check": check, "facts": facts}
+
+
+def chat(origin: dict, recs: list, role: str, question: str, history: list, soum_history=None) -> dict:
+    facts = build_facts(origin, recs, role, history=soum_history, n_recs=5)
+    return run_chat(CHAT_SYSTEM_PROMPT, facts, question, history, _fallback_answer)

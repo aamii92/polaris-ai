@@ -3,13 +3,22 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { miniMarkdown } from "../lib/format";
 
-const SUGGESTIONS = {
+const SOUM_SUGGESTIONS = {
   herder: ["Манайх хаашаа нүүвэл дээр вэ?", "Ирэх сард бэлчээр ямар байх вэ?", "Өвс тэжээлээ одооноос бэлдэх үү?"],
   farmer: ["Ирэх сард ган болох уу?", "Усалгаагаа яаж төлөвлөх вэ?", "Хөрсний чийг ямар байна?"],
 };
+const GENERAL_SUGGESTIONS = {
+  herder: ["Энэ сард аль аймгуудад ган их байна?", "Бэлчээр сайтай бүс нутаг хаана байна?", "Говь-Алтай аймагт байдал ямар байна?"],
+  farmer: ["Сэлэнгэ аймагт ган болох уу?", "Ирэх сард ган хаана их байх вэ?", "Төв аймагт байдал ямар байна?"],
+};
 
-/** Сонгосон сумын өгөгдөлд тулгуурласан чат. Сум/үе/үүрэг солигдоход эцэг компонент key-ээр шинэчилнэ. */
-export default function ChatBox({ soum, role, radiusKm }) {
+/**
+ * soum өгвөл тэр сумын өгөгдлөөр, өгөөгүй бол (period-оор) улсын ерөнхий горимоор хариулна.
+ * Сум/үе/үүрэг солигдоход эцэг компонент key-ээр шинэчилнэ.
+ */
+export default function ChatBox({ soum, period, role, radiusKm, compactHead = false }) {
+  const general = !soum;
+  const SUGGESTIONS = general ? GENERAL_SUGGESTIONS : SOUM_SUGGESTIONS;
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,8 +36,10 @@ export default function ChatBox({ soum, role, radiusKm }) {
     setInput("");
     setLoading(true);
     try {
+      const p = general ? period : soum;
+      if (!p) throw new Error("Өгөгдөл ачаалагдаагүй байна");
       const res = await api.chat({
-        soum_id: soum.soum_id, year: soum.year, doy: soum.doy, role, radius_km: radiusKm, question: q, history,
+        soum_id: general ? null : soum.soum_id, year: p.year, doy: p.doy, role, radius_km: radiusKm, question: q, history,
       });
       setMessages((m) => [...m, { role: "assistant", text: res.text, check: res.check, source: res.source }]);
     } catch (e) {
@@ -40,10 +51,14 @@ export default function ChatBox({ soum, role, radiusKm }) {
 
   return (
     <div className="chat">
-      <div className="chat-head">
-        <b>💬 Полярисаас асуух</b>
-        <span className="muted small">{soum.soum_name} сумын өгөгдөлд тулгуурлан хариулна</span>
-      </div>
+      {!compactHead && (
+        <div className="chat-head">
+          <b>💬 Полярисаас асуух</b>
+          <span className="muted small">
+            {general ? "Аймаг, сумын нэрээр асууж болно" : `${soum.soum_name} сумын өгөгдөлд тулгуурлан хариулна`}
+          </span>
+        </div>
+      )}
 
       <div className="chat-log">
         {messages.length === 0 && (
@@ -86,7 +101,8 @@ export default function ChatBox({ soum, role, radiusKm }) {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={role === "herder" ? "Жишээ: Отор хаашаа гарах вэ?" : "Жишээ: Хэзээ усалбал дээр вэ?"}
+          placeholder={general ? "Жишээ: Архангайн Тариат суманд ган болох уу?"
+            : role === "herder" ? "Жишээ: Отор хаашаа гарах вэ?" : "Жишээ: Хэзээ усалбал дээр вэ?"}
           maxLength={500}
           disabled={loading}
         />

@@ -14,7 +14,8 @@ from pydantic import BaseModel
 
 from data import get_store
 from recommend import recommend, DEFAULT_RADIUS_KM
-from advisor import advise, chat, CLASS_MN, SUGGESTED_QUESTIONS
+from advisor import advise, chat, run_chat, CLASS_MN, SUGGESTED_QUESTIONS
+from general import general_facts, general_fallback, GENERAL_PROMPT, GENERAL_SUGGESTIONS
 
 app = FastAPI(title="Polaris AI API", version="0.1")
 app.add_middleware(
@@ -87,7 +88,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    soum_id: str
+    soum_id: str | None = None      # хоосон бол ерөнхий (улсын) горим
     year: int
     doy: int
     role: str = "herder"
@@ -97,8 +98,9 @@ class ChatRequest(BaseModel):
 
 
 @app.get("/api/chat/suggestions")
-def chat_suggestions(role: str = "herder"):
-    return SUGGESTED_QUESTIONS.get(role, SUGGESTED_QUESTIONS["herder"])
+def chat_suggestions(role: str = "herder", general: bool = False):
+    src = GENERAL_SUGGESTIONS if general else SUGGESTED_QUESTIONS
+    return src.get(role, src["herder"])
 
 
 @app.post("/api/chat")
@@ -110,9 +112,18 @@ def chat_endpoint(req: ChatRequest):
         raise HTTPException(400, "Асуулт хэт урт байна (500 тэмдэгтээс бага)")
     if req.role not in ("herder", "farmer"):
         raise HTTPException(400, "role нь herder эсвэл farmer байна")
+    history = [m.model_dump() for m in req.history[-6:]]
+    if not req.soum_id:
+        rows = get_store().period(req.year, req.doy)
+        if not rows:
+            raise HTTPException(404, "Энэ үеийн өгөгдөл олдсонгүй")
+        facts = general_facts(rows, q, req.role, req.radius_km, get_store().soum_history)
+        res = run_chat(GENERAL_PROMPT, facts, q, history, general_fallback)
+        res.pop("facts", None)
+        return res
     origin, rows = _find(req.year, req.doy, req.soum_id)
     recs = recommend(origin, rows, req.radius_km) if req.role == "herder" else []
     hist = get_store().soum_history(req.soum_id, req.year)
-    res = chat(origin, recs, req.role, q, [m.model_dump() for m in req.history[-6:]], hist)
+    res = chat(origin, recs, req.role, q, history, hist)
     res.pop("facts", None)
     return res

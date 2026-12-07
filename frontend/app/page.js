@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { CLASSES, NO_DATA, fmtDate, fmtPeriod } from "../lib/format";
 import SoumPanel from "../components/SoumPanel";
+import FloatingChat from "../components/FloatingChat";
 
 const DroughtMap = dynamic(() => import("../components/DroughtMap"), {
   ssr: false,
@@ -131,6 +132,8 @@ export default function Home() {
           />
         </aside>
       </section>
+
+      <FloatingChat period={period} role={role} radiusKm={radiusKm} />
 
       <footer className="foot">
         Өгөгдөл: MODIS NDVI (MOD13Q1), ERA5-Land · Загвар: Random Forest/XGBoost, VCI (Kogan) ангилал ·
