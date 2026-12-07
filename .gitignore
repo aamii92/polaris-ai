@@ -8,3 +8,4 @@ data/processed/all_periods.csv
 node_modules/
 .next/
 .vercel/
+models/*.joblib
