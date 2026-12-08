@@ -10,9 +10,10 @@ load_env()
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from data import get_store
+from data import get_store, DataSourceError
 from recommend import recommend, DEFAULT_RADIUS_KM
 from advisor import advise, chat, run_chat, CLASS_MN, SUGGESTED_QUESTIONS
 from general import general_facts, general_fallback, GENERAL_PROMPT, GENERAL_SUGGESTIONS
@@ -23,6 +24,12 @@ app.add_middleware(
     allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
     allow_methods=["*"], allow_headers=["*"],
 )
+
+@app.exception_handler(DataSourceError)
+def data_source_error(_, exc: DataSourceError):
+    print("DataSourceError:", exc)
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
 
 MAP_FIELDS = ["soum_id", "soum_name", "aimag_name", "center_lat", "center_lon", "vci", "class_now",
               "pred_class", "p_severe", "p_moderate", "p30_pct_of_normal", "low_reliability", "target_date"]

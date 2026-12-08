@@ -6,6 +6,7 @@ data/processed/predictions.csv-ээс уншина (локал хөгжүүлэ�
 import csv
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from functools import lru_cache
@@ -51,6 +52,10 @@ class CsvStore:
         return sorted([r for r in self.by_soum.get(soum_id, []) if r["year"] == year], key=lambda r: r["doy"])
 
 
+class DataSourceError(RuntimeError):
+    """Өгөгдлийн эх сурвалжтай (Supabase) холбогдож чадаагүй"""
+
+
 def supabase_headers(key: str) -> dict:
     """Шинэ (sb_publishable_/sb_secret_) key-г зөвхөн apikey толгойд, хуучин JWT key-г хоёуланд нь"""
     h = {"apikey": key}
@@ -67,8 +72,15 @@ class SupabaseStore:
     def _get(self, table: str, params: dict):
         q = urllib.parse.urlencode(params)
         req = urllib.request.Request(self.base + table + "?" + q, headers=self.headers)
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return [_clean(x) for x in json.loads(r.read())]
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return [_clean(x) for x in json.loads(r.read())]
+        except urllib.error.HTTPError as e:
+            raise DataSourceError(f"Supabase {e.code} алдаа: {e.read().decode(errors='ignore')[:200]}") from e
+        except urllib.error.URLError as e:
+            host = urllib.parse.urlparse(self.base).hostname
+            raise DataSourceError(f"Supabase ({host}) руу холбогдож чадсангүй: {e.reason}. "
+                                  "SUPABASE_URL зөв эсэх, интернэт холболтоо шалгана уу.") from e
 
     def periods(self):
         return self._get("periods", {"select": "year,doy,date", "order": "year,doy"})
