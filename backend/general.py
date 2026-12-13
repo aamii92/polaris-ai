@@ -23,18 +23,27 @@ def coarse(text: str) -> str:
     return re.sub(r"(.)\1+", r"\1", t)          # "ii", "aa" → нэг үсэг
 
 
+def _coarse_tokens(text: str) -> list[str]:
+    return [coarse(w) for w in re.split(r"[\s,.;:!?()\"'«»\-]+", text or "") if w.strip()]
+
+
 def find_mentions(question: str, rows: list):
     q = coarse(question)
+    tokens = _coarse_tokens(question)
     aimags = sorted({r.get("aimag_name") for r in rows if r.get("aimag_name")}, key=lambda a: -len(a))
     hit_aimags = []
     q_soum = q                                   # сум хайхдаа аймгийн нэрийг хасна ("Архангай" дотор "Хангай" гэх мэт)
     for a in aimags:
         c = coarse(a)
-        found = (len(c) >= 4 and c in q) or (c == "tuv" and "tuvaimag" in q)
+        found = (
+            (len(c) >= 4 and c in q)
+            or (c == "tuv" and ("tuvaimag" in q or any(t == "tuv" or t.startswith("tuviin") for t in tokens)))
+            or (c == "ulanbatar" and any(t in ("ub", "ulanbatar") for t in tokens))
+        )
         if not found:
             continue
         # "Булган сум" гэвэл сум гэж үзнэ — нэр бүрийн ард "sum" бичигдсэн бол аймаг биш
-        if len(c) >= 4 and all(q[m.end():m.end() + 3] == "sum" for m in re.finditer(re.escape(c), q)):
+        if len(c) >= 4 and c in q and all(q[m.end():m.end() + 3] == "sum" for m in re.finditer(re.escape(c), q)):
             continue
         hit_aimags.append(a)
         q_soum = q_soum.replace(c + "aimag", "#").replace(c, "#")
@@ -45,10 +54,14 @@ def find_mentions(question: str, rows: list):
     # урт нэрийг түрүүлж таниад тэр хэсгийг хасна ("Бүрэгхангай" дотор "Хангай" давхар тоологдохгүй)
     for name in sorted(by_name, key=lambda n: -len(coarse(n))):
         c = coarse(name)
-        if len(c) < 4:
+        if len(c) < 3:
             continue
         if name in hit_aimags:               # аймагтай ижил нэртэй сум: "… сум" гэж бичсэн бол л тоолно
             if (c + "sum") in q:
+                hit_soums += by_name[name]
+            continue
+        if len(c) == 3:                      # богино нэртэй сум ("Тэс" г.м.): бүтэн үгээр нь тааруулна
+            if any(t == c or t.startswith(c + "in") or t.startswith(c + "d") or t.startswith(c + "t") for t in tokens):
                 hit_soums += by_name[name]
             continue
         if c in q_soum:

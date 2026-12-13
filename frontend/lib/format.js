@@ -23,6 +23,22 @@ export function pct(v) {
   return v === null || v === undefined ? "—" : `${Math.round(v)}%`;
 }
 
+const CYR = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo", ж: "j", з: "z", и: "i",
+  й: "i", к: "k", л: "l", м: "m", н: "n", о: "u", ө: "u", п: "p", р: "r", с: "s",
+  т: "t", у: "u", ү: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sh", ъ: "",
+  ы: "i", ь: "i", э: "e", ю: "yu", я: "ya",
+};
+
+/** Кирилл болон латин хайлтыг ижил хэлбэрт оруулж харьцуулах */
+export function normalizeSearch(text) {
+  let t = (text || "").toLowerCase();
+  t = [...t].map((ch) => CYR[ch] ?? ch).join("");
+  t = t.replace(/kh/g, "h").replace(/zh/g, "j").replace(/w/g, "v").replace(/q/g, "k");
+  t = t.replace(/[öüo]/g, "u").replace(/gubi/g, "guvi");
+  return t.replace(/[^a-z0-9]/g, "").replace(/(.)\1+/g, "$1");
+}
+
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }

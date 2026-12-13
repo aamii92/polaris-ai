@@ -8,17 +8,19 @@ import os
 from env import load_env
 load_env()
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from data import get_store, DataSourceError
-from recommend import recommend, DEFAULT_RADIUS_KM
-from advisor import advise, chat, run_chat, CLASS_MN, SUGGESTED_QUESTIONS
-from general import general_facts, general_fallback, GENERAL_PROMPT, GENERAL_SUGGESTIONS
+from recommend import recommend, DEFAULT_RADIUS_KM, risk_score
+from advisor import advise, chat, run_chat, build_facts, CLASS_MN, SUGGESTED_QUESTIONS
+from general import general_facts, general_fallback, find_mentions, GENERAL_PROMPT, GENERAL_SUGGESTIONS
 
 app = FastAPI(title="Polaris AI API", version="0.1")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
@@ -49,21 +51,24 @@ def health():
 
 
 @app.get("/api/periods")
-def periods():
+def periods(response: Response):
     """Сонгох боломжтой бүх (он, үе) — апп-ын гулсуурт"""
+    response.headers["Cache-Control"] = "public, max-age=3600"
     return get_store().periods()
 
 
 @app.get("/api/map")
-def map_layer(year: int, doy: int):
+def map_layer(year: int, doy: int, response: Response):
     """Тухайн үеийн бүх сумын одоогийн ба таамагласан ангилал — газрын зургийг будахад"""
+    response.headers["Cache-Control"] = "public, max-age=3600"
     rows = get_store().period(year, doy)
     return {"classes": CLASS_MN, "soums": [{k: r.get(k) for k in MAP_FIELDS} for r in rows]}
 
 
 @app.get("/api/soum/{soum_id}")
-def soum_detail(soum_id: str, year: int, doy: int,
+def soum_detail(soum_id: str, year: int, doy: int, response: Response,
                 radius_km: float = Query(DEFAULT_RADIUS_KM, ge=30, le=500)):
+    response.headers["Cache-Control"] = "public, max-age=3600"
     origin, rows = _find(year, doy, soum_id)
     return {
         "soum": origin,
@@ -131,6 +136,23 @@ def chat_endpoint(req: ChatRequest):
     origin, rows = _find(req.year, req.doy, req.soum_id)
     recs = recommend(origin, rows, req.radius_km) if req.role == "herder" else []
     hist = get_store().soum_history(req.soum_id, req.year)
-    res = chat(origin, recs, req.role, q, history, hist)
+    # Хэрэглэгч сонгосон сумаасаа өөр аймаг/сумын талаар асуусан бол нэмэлт өгөгдөл хавсаргана
+    extra = {}
+    hit_aimags, hit_soums = find_mentions(q, rows)
+    other_soums = [r for r in hit_soums if r["soum_id"] != req.soum_id]
+    if other_soums:
+        extra["asked_soums"] = [
+            build_facts(r, recommend(r, rows, req.radius_km) if req.role == "herder" else [], req.role, n_recs=3)
+            for r in other_soums[:2]
+        ]
+    other_aimags = [a for a in hit_aimags if a != origin.get("aimag_name")]
+    if other_aimags:
+        extra["asked_aimags"] = [{
+            "aimag": a,
+            "soums": [{"soum": r["soum_name"], "forecast_class": CLASS_MN.get(r.get("pred_class")),
+                       "risk_pct": round(risk_score(r) * 100)}
+                      for r in sorted([x for x in rows if x.get("aimag_name") == a], key=risk_score, reverse=True)[:10]],
+        } for a in other_aimags[:1]]
+    res = chat(origin, recs, req.role, q, history, hist, extra_facts=extra or None)
     res.pop("facts", None)
     return res

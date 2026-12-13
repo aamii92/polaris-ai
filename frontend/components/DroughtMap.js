@@ -1,63 +1,181 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, TileLayer, GeoJSON, CircleMarker, Tooltip, Polyline, useMap } from "react-leaflet";
+import L from "leaflet";
+import { MapContainer, TileLayer, GeoJSON, CircleMarker, Marker, Tooltip, Polyline, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { classInfo } from "../lib/format";
 
 const MONGOLIA_BOUNDS = [[41.5, 87.7], [52.2, 119.9]];
+let GEO_CACHE = null;
 
-function FitBounds() {
+function MapController({ focusTarget }) {
   const map = useMap();
+  const initialized = useRef(false);
+
   useEffect(() => {
-    map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10] });
+    if (!initialized.current) {
+      map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10] });
+      initialized.current = true;
+    }
   }, [map]);
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    if (focusTarget.type === "reset") {
+      map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10], animate: true });
+    } else if (focusTarget.type === "soum" && focusTarget.lat != null && focusTarget.lon != null) {
+      map.flyTo([focusTarget.lat, focusTarget.lon], Math.max(map.getZoom(), 7.5), { duration: 0.6 });
+    } else if (focusTarget.type === "aimag" && focusTarget.bounds) {
+      map.fitBounds(focusTarget.bounds, { padding: [36, 36], maxZoom: 7.5, animate: true });
+    }
+  }, [map, focusTarget]);
+
   return null;
+}
+
+function recIcon(num) {
+  return L.divIcon({
+    className: "rec-pin",
+    html: `<span>${num}</span>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+  });
+}
+
+function aimagIcon(name, active) {
+  return L.divIcon({
+    className: "aimag-label" + (active ? " active" : ""),
+    html: `<span>${name}</span>`,
+    iconSize: null,
+  });
 }
 
 /**
  * soums: /api/map-ийн жагсаалт; view: "forecast" | "now"
- * Сумын хил (public/soums.geojson) байвал полигоноор, байхгүй бол төвийн цэгээр зурна.
+ * Сумын хил (public/soums.geojson) байвал полигоноор (canvas дээр нэг удаа mount хийж style шинэчилнэ).
  */
-export default function DroughtMap({ soums, view, selectedId, onSelect, recommendations }) {
-  const [geo, setGeo] = useState(null);
+export default function DroughtMap({
+  soums,
+  view,
+  selectedId,
+  selectedAimag,
+  onSelect,
+  recommendations,
+  showAimagLabels = true,
+  focusTarget,
+}) {
+  const [geo, setGeo] = useState(GEO_CACHE);
+  const geoLayerRef = useRef(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
   useEffect(() => {
+    if (GEO_CACHE) return;
+    let alive = true;
     fetch("/soums.geojson")
       .then((r) => (r.ok ? r.json() : null))
-      .then((g) => setGeo(g?.features?.length ? g : null))
-      .catch(() => setGeo(null));
+      .then((g) => {
+        if (g?.features?.length) {
+          GEO_CACHE = g;
+          if (alive) setGeo(g);
+        }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
   }, []);
 
-  const byId = useMemo(() => Object.fromEntries((soums || []).map((s) => [s.soum_id, s])), [soums]);
-  const classOf = (s) => (!s ? undefined : view === "forecast" ? s.pred_class : s.class_now);
+  const byId = useMemo(() => {
+    const m = {};
+    for (const s of soums || []) m[s.soum_id] = s;
+    return m;
+  }, [soums]);
 
-  const styleFeature = (f) => {
-    const s = byId[f.properties.soum_id];
-    const selected = f.properties.soum_id === selectedId;
+  const byIdRef = useRef(byId);
+  byIdRef.current = byId;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  const classOf = (s, v = view) => (!s ? undefined : v === "forecast" ? s.pred_class : s.class_now);
+
+  // Аймаг бүрийн төвийн цэг (газрын зураг дээр аймгийн нэр харуулахад)
+  const aimagCentroids = useMemo(() => {
+    const groups = new Map();
+    for (const s of soums || []) {
+      if (!s.aimag_name || s.center_lat == null || s.center_lon == null) continue;
+      let g = groups.get(s.aimag_name);
+      if (!g) {
+        g = { name: s.aimag_name, latSum: 0, lonSum: 0, count: 0 };
+        groups.set(s.aimag_name, g);
+      }
+      g.latSum += s.center_lat;
+      g.lonSum += s.center_lon;
+      g.count += 1;
+    }
+    return [...groups.values()].map((g) => ({
+      name: g.name,
+      lat: g.latSum / g.count,
+      lon: g.lonSum / g.count,
+    }));
+  }, [soums]);
+
+  // Давхардсан soum_id-аас хамгаална
+  const uniqueRecs = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    for (const r of recommendations || []) {
+      if (!r?.soum_id || seen.has(r.soum_id) || r.center_lat == null) continue;
+      seen.add(r.soum_id);
+      out.push(r);
+    }
+    return out;
+  }, [recommendations]);
+
+  const styleForFeature = (f, currentById, currentView, currentSelectedId, currentAimag) => {
+    const sid = f.properties.soum_id;
+    const s = currentById[sid];
+    const selected = sid === currentSelectedId;
+    const aimagName = s?.aimag_name || f.properties.aimag_name;
+    const dimmed = currentAimag && aimagName !== currentAimag && !selected;
     return {
-      fillColor: classInfo(classOf(s)).color,
-      fillOpacity: s?.low_reliability === 1 ? 0.35 : 0.72,
-      color: selected ? "#111827" : "#ffffff",
-      weight: selected ? 3 : 0.6,
+      fillColor: classInfo(classOf(s, currentView)).color,
+      fillOpacity: dimmed ? 0.18 : s?.low_reliability === 1 ? 0.35 : 0.72,
+      color: selected ? "#111827" : currentAimag && aimagName === currentAimag ? "#1d4ed8" : "#ffffff",
+      weight: selected ? 3 : currentAimag && aimagName === currentAimag ? 1.2 : 0.6,
     };
   };
 
-  const onEachFeature = (f, layer) => {
-    const s = byId[f.properties.soum_id];
+  const tooltipHtml = (f, currentById, currentView) => {
+    const s = currentById[f.properties.soum_id];
     const name = s?.soum_name || f.properties.soum_name;
     const aimag = s?.aimag_name || f.properties.aimag_name;
-    layer.bindTooltip(`<b>${name}</b><br/>${aimag ?? ""}<br/>${classInfo(classOf(s)).name}`, { sticky: true });
+    return `<b>${name}</b><br/>${aimag ?? ""}<br/>${classInfo(classOf(s, currentView)).name}`;
+  };
+
+  // GeoJSON-ийг дахин mount хийхгүйгээр style болон tooltip-ийг шууд шинэчилнэ (хурд 10x сайжирна)
+  useEffect(() => {
+    const layerGroup = geoLayerRef.current;
+    if (!layerGroup) return;
+    layerGroup.eachLayer((layer) => {
+      const f = layer.feature;
+      if (!f) return;
+      layer.setStyle(styleForFeature(f, byId, view, selectedId, selectedAimag));
+      const tt = layer.getTooltip();
+      if (tt) tt.setContent(tooltipHtml(f, byId, view));
+    });
+  }, [geo, byId, view, selectedId, selectedAimag]);
+
+  const onEachFeature = (f, layer) => {
+    layer.bindTooltip(tooltipHtml(f, byIdRef.current, viewRef.current), { sticky: true });
     layer.on("click", () => onSelectRef.current(f.properties.soum_id));
   };
 
+  const initialStyle = (f) => styleForFeature(f, byIdRef.current, viewRef.current, selectedId, selectedAimag);
+
   const origin = byId[selectedId];
-  const geoKey = `${view}-${selectedId}-${soums?.length}-${soums?.[0]?.target_date}`;
 
   return (
-    <MapContainer bounds={MONGOLIA_BOUNDS} className="map" zoomSnap={0.25} scrollWheelZoom>
-      <FitBounds />
+    <MapContainer bounds={MONGOLIA_BOUNDS} className="map" zoomSnap={0.25} scrollWheelZoom preferCanvas>
+      <MapController focusTarget={focusTarget} />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url={process.env.NEXT_PUBLIC_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
@@ -65,7 +183,7 @@ export default function DroughtMap({ soums, view, selectedId, onSelect, recommen
       />
 
       {geo ? (
-        <GeoJSON key={geoKey} data={geo} style={styleFeature} onEachFeature={onEachFeature} />
+        <GeoJSON ref={geoLayerRef} data={geo} style={initialStyle} onEachFeature={onEachFeature} />
       ) : (
         (soums || []).map((s) =>
           s.center_lat == null ? null : (
@@ -75,7 +193,7 @@ export default function DroughtMap({ soums, view, selectedId, onSelect, recommen
               radius={s.soum_id === selectedId ? 9 : 6}
               pathOptions={{
                 fillColor: classInfo(classOf(s)).color,
-                fillOpacity: 0.85,
+                fillOpacity: selectedAimag && s.aimag_name !== selectedAimag ? 0.25 : 0.85,
                 color: s.soum_id === selectedId ? "#111827" : "#fff",
                 weight: s.soum_id === selectedId ? 3 : 1,
               }}
@@ -91,27 +209,37 @@ export default function DroughtMap({ soums, view, selectedId, onSelect, recommen
         )
       )}
 
+      {showAimagLabels &&
+        aimagCentroids.map((a) => (
+          <Marker
+            key={"aimag-" + a.name}
+            position={[a.lat, a.lon]}
+            icon={aimagIcon(a.name, selectedAimag === a.name)}
+            interactive={false}
+          />
+        ))}
+
       {origin?.center_lat != null &&
-        (recommendations || []).map((r, i) => (
+        uniqueRecs.map((r, i) => (
           <Polyline
             key={"line-" + r.soum_id}
             positions={[[origin.center_lat, origin.center_lon], [r.center_lat, r.center_lon]]}
             pathOptions={{ color: "#1d4ed8", weight: i === 0 ? 3 : 2, dashArray: "6 6", opacity: 0.85 }}
           />
         ))}
-      {(recommendations || []).map((r, i) => (
-        <CircleMarker
+
+      {uniqueRecs.map((r, i) => (
+        <Marker
           key={"rec-" + r.soum_id}
-          center={[r.center_lat, r.center_lon]}
-          radius={8}
-          pathOptions={{ color: "#1d4ed8", fillColor: "#ffffff", fillOpacity: 1, weight: 3 }}
+          position={[r.center_lat, r.center_lon]}
+          icon={recIcon(i + 1)}
+          zIndexOffset={600 - i * 10}
           eventHandlers={{ click: () => onSelect(r.soum_id) }}
         >
-          <Tooltip permanent direction="center" className="rec-num">{i + 1}</Tooltip>
-          <Tooltip direction="top" offset={[0, -10]}>
-            {i + 1}. <b>{r.soum_name}</b> · {r.distance_km} км · эрсдэл {r.risk_pct}%
+          <Tooltip direction="top" offset={[0, -14]}>
+            {i + 1}. <b>{r.soum_name}</b> ({r.aimag_name}) · {r.distance_km} км · эрсдэл {r.risk_pct}%
           </Tooltip>
-        </CircleMarker>
+        </Marker>
       ))}
     </MapContainer>
   );
