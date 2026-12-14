@@ -24,7 +24,13 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
     );
 
   const s = detail.soum;
-  const recs = detail.recommendations || [];
+  const recs = [];
+  const seenRecIds = new Set();
+  for (const r of detail.recommendations || []) {
+    if (!r?.soum_id || seenRecIds.has(r.soum_id)) continue;
+    seenRecIds.add(r.soum_id);
+    recs.push(r);
+  }
 
   return (
     <div className="panel-body">

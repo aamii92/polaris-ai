@@ -66,12 +66,13 @@ def build_facts(origin: dict, recs: list, role: str, history=None, n_recs: int =
 
 def _fallback_text(f: dict) -> str:
     now, fc = f["now"], f["forecast"]
-    lines = [f"**Одоогийн байдал:** {f['soum']} суманд одоогоор «{now['drought_class']}» төлөвтэй "
-             f"(VCI {now['vci']}). Сүүлийн 30 хоногийн хур тунадас хэвийн хэмжээний {now['rain_last_30d_pct_of_normal']}% байна.",
-             f"**Ирэх сарын таамаг:** «{fc['drought_class']}», хүнд ган болох магадлал {fc['prob_severe_pct']}%."]
+    aimag = f" ({f['aimag']} аймаг)" if f.get("aimag") else ""
+    lines = [f"**Одоогийн байдал:** {f['soum']} суманд{aimag} одоогоор «{now['drought_class']}» төлөвтэй "
+             f"(бэлчээрийн төлөв VCI {now['vci']}). Сүүлийн 30 хоногийн хур тунадас хэвийн хэмжээний {now['rain_last_30d_pct_of_normal']}% байна.",
+             f"**Ирэх сарын таамаг:** «{fc['drought_class']}», хүнд ган болох магадлал {fc['prob_severe_pct']}%, дунд ган {fc['prob_moderate_pct']}%."]
     if f.get("recommended_soums"):
         lines.append("**Эрсдэл багатай ойролцоох сумд:** " + ", ".join(
-            f"{x['soum']} ({x['distance_km']} км, эрсдэл {x['risk_pct']}%)" for x in f["recommended_soums"]))
+            f"{x['soum']} ({x['aimag']}, {x['distance_km']} км, эрсдэл {x['risk_pct']}%)" for x in f["recommended_soums"]))
     return "\n\n".join(lines)
 
 
@@ -112,11 +113,15 @@ def _all_numbers(obj):
             yield float(m)
 
 
+# Домэйны тогтмол утгууд: VCI (0–100, босго 20/40), MODIS 16 хоног, хур тунадас 30/90 хоног, 100% анхааруулга
+_DOMAIN_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 16.0, 20.0, 30.0, 40.0, 90.0, 100.0}
+
+
 def check_numbers(text: str, facts: dict, extra: str = "") -> dict:
-    """Хариулт дахь тоо бүр JSON-д (эсвэл хэрэглэгчийн асуултад) байгаа эсэх. 1–5 (жагсаалтын дугаар) зөвшөөрнө."""
-    allowed = set(_all_numbers(facts)) | set(_all_numbers(extra))
+    """Хариулт дахь тоо бүр JSON-д (эсвэл хэрэглэгчийн асуулт, домэйны тогтмолд) байгаа эсэх."""
+    allowed = set(_all_numbers(facts)) | set(_all_numbers(extra)) | _DOMAIN_NUMBERS
     found = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", text)]
-    bad = sorted({n for n in found if n not in allowed and not (n.is_integer() and 1 <= n <= 5)})
+    bad = sorted({n for n in found if n not in allowed})
     return {"numbers_in_text": len(found), "unmatched": bad, "ok": not bad}
 
 
@@ -139,23 +144,22 @@ def advise(origin: dict, recs: list, role: str) -> dict:
 
 
 # ----------------------------------------------------------------------------- ЧАТ
-CHAT_SYSTEM_PROMPT = """Чи "Полярис" — Монголын малчид, тариаланчдад ган гачиг, бэлчээрийн талаар зөвлөдөг найрсаг туслах.
-Мессеж бүрд ӨГӨГДӨЛ (JSON) болон хэрэглэгчийн АСУУЛТ ирнэ. ӨГӨГДӨЛ нь сонгосон сумын хиймэл дагуулын
-ажиглалт, машин сургалтын загварын 1 сарын таамаг, (малчинд) нүүж болох ойролцоох сумдын жагсаалт.
+CHAT_SYSTEM_PROMPT = """Чи "Полярис" — Монголын малчид, тариаланчдад ган гачиг, бэлчээр, газар тариалангийн эрсдэлийн талаар зөвлөдөг найрсаг, оновчтой туслах.
+Мессеж бүрд ӨГӨГДӨЛ (JSON) болон хэрэглэгчийн АСУУЛТ ирнэ. ӨГӨГДӨЛ нь хиймэл дагуулын ажиглалт (бэлчээрийн төлөв VCI 0–100, хур тунадас, хөрсний чийг, температур),
+машин сургалтын загварын 1 сарын таамаг, (малчинд) нүүж болох ойролцоох сумдын жагсаалт болон асуултад дурдсан өөр аймаг/сумын мэдээллийг агуулна.
 
 ХАРИУЛАХ ДҮРЭМ:
-1. Эхний өгүүлбэрээрээ асуултад ШУУД хариул. Дараа нь 1–3 өгүүлбэрээр шалтгааныг тайлбарла, хэрэгтэй бол 2–4 богино цэгтэй жагсаалтаар практик алхам өг.
-   Нийт 120 үгээс хэтрүүлэхгүй.
-2. Хөдөөгийн малчин, тариаланчид ойлгомжтой энгийн үгээр, "Та" гэж хүндэтгэн бич. Англи үг, техникийн нэр томьёо бүү хэрэглэ:
-   VCI → "бэлчээрийн/ургамлын төлөв (0–100 оноо)", магадлал → "... хувийн магадлалтай".
-3. ЗӨВХӨН ӨГӨГДӨЛ-д байгаа тоо, сум, аймгийн нэрийг ашигла. Шинэ тоо, хувь, зай, огноо, сумын нэр БҮҮ зохио, тоог өөрчлөхгүй хэвээр нь бич.
-   Тооцоо (нэмэх, хасах, дундажлах) бүү хий.
-4. Хэрэглэгч хаашаа нүүх талаар асуувал recommended_soums-аас эхний 2–3-ыг зай, таамагласан эрсдэл, хур тунадастай нь дурдаж, яагаад тохиромжтойг тайлбарла.
-   recommended_soums хоосон бол ойролцоо эрсдэл багатай сум олдсонгүй гэж хэлээд, байгаа газартаа бэлтгэх зөвлөгөө өг.
-   Нүүдлийн зөвлөгөөний төгсгөлд "Очих газрынхаа засаг даргатай урьдчилан тохиролцоорой" гэх утгатай нэг богино өгүүлбэр нэм.
+1. Хэрэглэгчийн яг асуусан зүйлд ЭХНИЙ ӨГҮҮЛБЭРЭЭРЭЭ шууд, тодорхой хариул (ерөнхий загвар давтахгүй). Дараа нь ӨГӨГДӨЛ-өөс холбогдох баримтаар 1–3 өгүүлбэр тайлбарлаж, хэрэгтэй бол 2–4 богино цэгээр практик зөвлөмж өг. Нийт 160 үгээс хэтрүүлэхгүй.
+2. Асуултын сэдэвт тохирох талбарыг заавал ашигла:
+   - Хур тунадас асуувал: rain_last_30d_pct_of_normal, rain_last_90d_pct_of_normal
+   - Хөрсний чийг/усалгаа асуувал: soil_moisture, temperature, rain_last_30d_pct_of_normal, forecast
+   - Бэлчээрийн өөрчлөлт/өвс тэжээл асуувал: vci, pasture_trend_last_16d, forecast, soil_moisture
+   - Нүүдэл/отор асуувал: recommended_soums-аас эхний 2–3 сумыг аймаг, зай (км), эрсдэл (%), хур тунадастай нь дурд. Хоосон бол ойролцоо эрсдэл багатай сум олдсонгүй гээд байгаа газартаа бэлтгэх зөвлөгөө өг. Төгсгөлд нь "Очих газрынхаа засаг даргатай урьдчилан тохиролцоорой" гэж бич.
+   - Өөр аймаг/сумын тухай асууж asked_aimags эсвэл asked_soums ирсэн бол тэр өгөгдлөөр шууд хариул.
+3. Хөдөөгийн малчин, тариаланчид ойлгомжтой энгийн үгээр, "Та" гэж хүндэтгэн бич. VCI-г дурдахдаа "бэлчээрийн/ургамлын төлөв (0–100 оноо)" гэж тайлбарла.
+4. ЗӨВХӨН ӨГӨГДӨЛ-д байгаа тоо, сум, аймгийн нэрийг ашигла. Шинэ тоо, хувь, зай, огноо, сумын нэр БҮҮ зохио, тоог өөрчлөхгүй хэвээр нь бич. Нэмэх/хасах/дундажлах тооцоо бүү хий.
 5. role = "farmer" бол нүүдэл бүү дурд — усалгаа, хөрсний чийг хадгалах, тариалалт/хураалтын цаг, ургацын эрсдэлийн талаар зөвлө.
-6. ӨГӨГДӨЛ-д хариулт байхгүй асуулт (маргаашийн цаг агаар, үнэ ханш, малын өвчин, зуд, улсын тусламж г.м.) ирвэл энэ апп зөвхөн
-   зуны ган гачгийн таамаг гаргадаг гэдгийг эелдгээр хэлээд, сумын засаг дарга, малын эмч, ЦУОШГ-ын мэдээ зэрэг тохирох газрыг санал болго.
+6. ӨГӨГДӨЛ-д хариулт байхгүй асуулт (маргаашийн цаг агаар, үнэ ханш, малын өвчин, зуд, улсын тусламж г.м.) ирвэл энэ апп зөвхөн зуны ган гачгийн таамаг гаргадаг гэдгийг эелдгээр хэлээд, сумын засаг дарга, малын эмч, ЦУОШГ-ын мэдээ зэрэг тохирох газрыг санал болго.
 7. Ган, хэвийн байдлыг хэтрүүлж айлгахгүй, хөнгөмсөглөхгүй. Таамаг 100% биш гэдгийг шаардлагатай үед дурд.
 8. Монгол кирилл үсгээр бич (хэрэглэгч латинаар бичсэн ч). Markdown-оос зөвхөн **тод** болон "- " жагсаалт хэрэглэ."""
 
@@ -166,9 +170,10 @@ SUGGESTED_QUESTIONS = {
 
 
 def _fallback_answer(question: str, f: dict) -> str:
-    """Gemini ашиглах боломжгүй үед асуултын төрлөөр загварт суурилсан хариулт"""
+    """Gemini ашиглах боломжгүй үед асуултын төрлөөр загварт суурилсан оновчтой хариулт"""
     q = (question or "").lower()
     fc, now = f["forecast"], f["now"]
+    soum = f["soum"]
     if f.get("role") == "herder" and any(w in q for w in ("нүү", "отор", "хаашаа", "хаа", "nuu", "otor")):
         recs = f.get("recommended_soums") or []
         if not recs:
@@ -176,8 +181,19 @@ def _fallback_answer(question: str, f: dict) -> str:
                     "Очих газрынхаа засаг даргатай урьдчилан тохиролцоорой.")
         items = "\n".join(f"- **{x['soum']}** ({x['aimag']}): {x['distance_km']} км, таамагласан эрсдэл {x['risk_pct']}%"
                           for x in recs[:3])
-        return (f"Ирэх сард {f['soum']} суманд «{fc['drought_class']}» төлөв таамаглагдаж байна. "
+        return (f"Ирэх сард {soum} суманд «{fc['drought_class']}» төлөв таамаглагдаж байна. "
                 f"Эрсдэл багатай ойролцоох сумд:\n{items}\n\nОчих газрынхаа засаг даргатай урьдчилан тохиролцоорой.")
+    if any(w in q for w in ("чийг", "хөрс", "усалгаа", "услах", "chiig", "hurs", "usalgaa")):
+        return (f"{soum} сумын хөрсний чийг одоогоор **{f.get('soil_moisture', 'хэвийн')}**, температур **{f.get('temperature', 'хэвийн')}** байна. "
+                f"Сүүлийн 30 хоногийн хур тунадас хэвийн хэмжээний {now['rain_last_30d_pct_of_normal']}%, "
+                f"ирэх сарын таамаг «{fc['drought_class']}» (хүнд гангийн магадлал {fc['prob_severe_pct']}%) байна.")
+    if any(w in q for w in ("хур", "бороо", "тунадас", "hur", "boroo")):
+        return (f"{soum} суманд сүүлийн 30 хоногийн хур тунадас хэвийн хэмжээний **{now['rain_last_30d_pct_of_normal']}%**, "
+                f"90 хоногийнх **{now['rain_last_90d_pct_of_normal']}%** байна. Хөрсний чийг {f.get('soil_moisture', 'хэвийн')}.")
+    if any(w in q for w in ("өвс", "тэжээл", "бэлд", "uvs", "tejeel")):
+        trend = f" Бэлчээрийн төлөв сүүлийн 16 хоногт {now['pasture_trend_last_16d']}." if now.get("pasture_trend_last_16d") else ""
+        return (f"{soum} суманд ирэх сард «{fc['drought_class']}» таамаглагдаж байна (хүнд ган {fc['prob_severe_pct']}%, дунд ган {fc['prob_moderate_pct']}%).{trend} "
+                f"Одоогийн бэлчээрийн төлөв (VCI) {now['vci']} тул өвс тэжээлийн нөөцөө эртнээс төлөвлөх нь зүйтэй.")
     return _fallback_text(f)
 
 
@@ -193,14 +209,14 @@ def run_chat(system: str, facts: dict, question: str, history: list, fallback) -
     text, source = None, "fallback"
     if os.getenv("GEMINI_API_KEY"):
         try:
-            text, source = _gemini(system, contents, 800), "gemini"
+            text, source = _gemini(system, contents, 1024), "gemini"
             chk = check_numbers(text, facts, question)
             if not chk["ok"]:          # нэг удаа засуулж дахин асууна
                 fix = (f"Таны хариултад ӨГӨГДӨЛ-д байхгүй тоо байна: {chk['unmatched']}. "
                        "Зөвхөн ӨГӨГДӨЛ-ийн тоог ашиглан хариултаа дахин бич.")
                 contents += [{"role": "model", "parts": [{"text": text}]},
                              {"role": "user", "parts": [{"text": fix}]}]
-                text, source = _gemini(system, contents, 800), "gemini_retry"
+                text, source = _gemini(system, contents, 1024), "gemini_retry"
         except Exception as e:
             print("Gemini error:", e)
             text = None
@@ -213,6 +229,8 @@ def run_chat(system: str, facts: dict, question: str, history: list, fallback) -
     return {"text": text, "source": source, "check": check, "facts": facts}
 
 
-def chat(origin: dict, recs: list, role: str, question: str, history: list, soum_history=None) -> dict:
+def chat(origin: dict, recs: list, role: str, question: str, history: list, soum_history=None, extra_facts: dict | None = None) -> dict:
     facts = build_facts(origin, recs, role, history=soum_history, n_recs=5)
+    if extra_facts:
+        facts.update(extra_facts)
     return run_chat(CHAT_SYSTEM_PROMPT, facts, question, history, _fallback_answer)

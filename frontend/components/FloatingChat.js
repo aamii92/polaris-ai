@@ -4,8 +4,10 @@ import ChatBox from "./ChatBox";
 import { fmtPeriod } from "../lib/format";
 
 /** Дэлгэцийн баруун доод буланд хөвдөг ерөнхий чат (сум сонгоогүй ч асууж болно) */
-export default function FloatingChat({ period, role, radiusKm }) {
-  const [open, setOpen] = useState(false);
+export default function FloatingChat({ period, role, radiusKm, open: controlledOpen, setOpen: setControlledOpen }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : localOpen;
+  const setOpen = setControlledOpen || setLocalOpen;
   return (
     <>
       {open && (

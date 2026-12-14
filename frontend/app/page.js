@@ -1,8 +1,8 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { CLASSES, NO_DATA, fmtDate, fmtPeriod } from "../lib/format";
+import { CLASSES, NO_DATA, classInfo, fmtDate, fmtPeriod, normalizeSearch } from "../lib/format";
 import SoumPanel from "../components/SoumPanel";
 import FloatingChat from "../components/FloatingChat";
 
@@ -11,17 +11,33 @@ const DroughtMap = dynamic(() => import("../components/DroughtMap"), {
   loading: () => <div className="map map-loading">Газрын зураг ачаалж байна…</div>,
 });
 
+function parseDateParts(iso) {
+  if (!iso) return { y: 0, m: 0, d: 0 };
+  const [y, m, d] = iso.split("-").map(Number);
+  return { y, m, d };
+}
+
 export default function Home() {
+  const [activeTab, setActiveTab] = useState("map"); // map | overview | guide
+  const [chatOpen, setChatOpen] = useState(false);
+
   const [periods, setPeriods] = useState([]);
   const [idx, setIdx] = useState(-1);
   const [view, setView] = useState("forecast");
   const [role, setRole] = useState("herder");
   const [mapData, setMapData] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [selectedAimag, setSelectedAimag] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [radiusKm, setRadiusKm] = useState(200);
   const [error, setError] = useState(null);
+
+  const [showAimagLabels, setShowAimagLabels] = useState(true);
+  const [focusTarget, setFocusTarget] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef(null);
 
   const period = periods[idx];
 
@@ -31,19 +47,83 @@ export default function Home() {
       .catch((e) => setError("API-тай холбогдож чадсангүй: " + e.message));
   }, []);
 
+  // Газрын зургийн өгөгдөл татах (хурдтай: debounce + AbortController + client cache)
   useEffect(() => {
     if (!period) return;
-    api.map(period.year, period.doy).then((d) => setMapData(d.soums)).catch((e) => setError(e.message));
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      api.map(period.year, period.doy, ctrl.signal)
+        .then((d) => setMapData(d.soums))
+        .catch((e) => {
+          if (e.name !== "AbortError") setError(e.message);
+        });
+    }, 80);
+    return () => { clearTimeout(t); ctrl.abort(); };
   }, [period]);
 
+  // Сонгосон сумын дэлгэрэнгүй татах (debounce + AbortController + client cache)
   useEffect(() => {
     if (!period || !selectedId) { setDetail(null); return; }
+    const ctrl = new AbortController();
     setDetailLoading(true);
-    api.soum(selectedId, period.year, period.doy, radiusKm)
-      .then(setDetail)
-      .catch((e) => { setDetail(null); setError(e.message); })
-      .finally(() => setDetailLoading(false));
+    const t = setTimeout(() => {
+      api.soum(selectedId, period.year, period.doy, radiusKm, ctrl.signal)
+        .then(setDetail)
+        .catch((e) => {
+          if (e.name !== "AbortError") { setDetail(null); setError(e.message); }
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setDetailLoading(false);
+        });
+    }, 100);
+    return () => { clearTimeout(t); ctrl.abort(); };
   }, [period, selectedId, radiusKm]);
+
+  // Хайлтын dropdown гадна дарахад хаах
+  useEffect(() => {
+    function onDocClick(e) {
+      if (searchRef.current && !searchRef.current.contains(e.target)) setSearchOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  // Он / Сар / Өдрийн шүүлтүүрийн жагсаалт
+  const currentParts = useMemo(() => parseDateParts(period?.date), [period]);
+
+  const availableYears = useMemo(
+    () => [...new Set(periods.map((p) => p.year))].sort((a, b) => b - a),
+    [periods]
+  );
+
+  const monthsForYear = useMemo(() => {
+    if (!currentParts.y) return [];
+    const ms = new Set();
+    for (const p of periods) {
+      if (p.year === currentParts.y) ms.add(parseDateParts(p.date).m);
+    }
+    return [...ms].sort((a, b) => a - b);
+  }, [periods, currentParts.y]);
+
+  const daysForMonth = useMemo(() => {
+    if (!currentParts.y || !currentParts.m) return [];
+    return periods
+      .map((p, i) => ({ ...p, index: i, ...parseDateParts(p.date) }))
+      .filter((p) => p.y === currentParts.y && p.m === currentParts.m)
+      .sort((a, b) => a.d - b.d);
+  }, [periods, currentParts.y, currentParts.m]);
+
+  function handleYearChange(y) {
+    const sameMonth = periods.findIndex((p) => p.year === y && parseDateParts(p.date).m === currentParts.m);
+    if (sameMonth >= 0) { setIdx(sameMonth); return; }
+    const lastOfYear = periods.map((p, i) => (p.year === y ? i : -1)).filter((i) => i >= 0).pop();
+    if (lastOfYear !== undefined) setIdx(lastOfYear);
+  }
+
+  function handleMonthChange(m) {
+    const i = periods.findIndex((p) => p.year === currentParts.y && parseDateParts(p.date).m === m);
+    if (i >= 0) setIdx(i);
+  }
 
   const counts = useMemo(() => {
     const c = { 0: 0, 1: 0, 2: 0 };
@@ -53,6 +133,75 @@ export default function Home() {
     });
     return c;
   }, [mapData, view]);
+
+  // Аймгийн нэгдсэн тойм (цэсний "Аймгийн тойм" болон хайлтад ашиглана)
+  const aimagStats = useMemo(() => {
+    const groups = new Map();
+    for (const s of mapData || []) {
+      const name = s.aimag_name || "Бусад";
+      let g = groups.get(name);
+      if (!g) {
+        g = { name, total: 0, severe: 0, moderate: 0, normal: 0, lats: [], lons: [] };
+        groups.set(name, g);
+      }
+      g.total += 1;
+      const cls = view === "forecast" ? s.pred_class : s.class_now;
+      if (cls === 2) g.severe += 1;
+      else if (cls === 1) g.moderate += 1;
+      else if (cls === 0) g.normal += 1;
+      if (s.center_lat != null && s.center_lon != null) {
+        g.lats.push(s.center_lat);
+        g.lons.push(s.center_lon);
+      }
+    }
+    return [...groups.values()]
+      .map((g) => ({
+        ...g,
+        bounds: g.lats.length
+          ? [[Math.min(...g.lats) - 0.35, Math.min(...g.lons) - 0.45], [Math.max(...g.lats) + 0.35, Math.max(...g.lons) + 0.45]]
+          : null,
+        riskRatio: (2 * g.severe + g.moderate) / Math.max(g.total, 1),
+      }))
+      .sort((a, b) => b.riskRatio - a.riskRatio || b.severe - a.severe);
+  }, [mapData, view]);
+
+  // Хайлтын үр дүн (кирилл болон латин аль алинаар хайна)
+  const searchResults = useMemo(() => {
+    const q = normalizeSearch(searchQuery);
+    if (!q || !mapData) return { aimags: [], soums: [] };
+    const matchedAimags = aimagStats.filter((a) => normalizeSearch(a.name).includes(q)).slice(0, 5);
+    const matchedSoums = mapData
+      .filter((s) => normalizeSearch(s.soum_name).includes(q) || normalizeSearch(`${s.aimag_name} ${s.soum_name}`).includes(q))
+      .slice(0, 8);
+    return { aimags: matchedAimags, soums: matchedSoums };
+  }, [searchQuery, mapData, aimagStats]);
+
+  function selectSoumAndFocus(soumId) {
+    setSelectedId(soumId);
+    setSelectedAimag(null);
+    setActiveTab("map");
+    setSearchOpen(false);
+    const s = (mapData || []).find((x) => x.soum_id === soumId);
+    if (s && s.center_lat != null) {
+      setFocusTarget({ type: "soum", lat: s.center_lat, lon: s.center_lon, ts: Date.now() });
+    }
+  }
+
+  function selectAimagAndFocus(aimagObj) {
+    setSelectedAimag(aimagObj.name);
+    setActiveTab("map");
+    setSearchOpen(false);
+    setSearchQuery(aimagObj.name);
+    if (aimagObj.bounds) {
+      setFocusTarget({ type: "aimag", bounds: aimagObj.bounds, ts: Date.now() });
+    }
+  }
+
+  function resetMapView() {
+    setSelectedAimag(null);
+    setSearchQuery("");
+    setFocusTarget({ type: "reset", ts: Date.now() });
+  }
 
   const targetDate = mapData?.[0]?.target_date;
 
@@ -66,6 +215,22 @@ export default function Home() {
             <p>Ургалтын улирлын ган гачгийн эрт сэрэмжлүүлэг · 339 сум</p>
           </div>
         </div>
+
+        <nav className="nav-menu" aria-label="Үндсэн цэс">
+          <button className={activeTab === "map" ? "on" : ""} onClick={() => setActiveTab("map")}>
+            🗺 Газрын зураг
+          </button>
+          <button className={activeTab === "overview" ? "on" : ""} onClick={() => setActiveTab("overview")}>
+            📊 Аймгийн тойм
+          </button>
+          <button className={activeTab === "guide" ? "on" : ""} onClick={() => setActiveTab("guide")}>
+            📖 Аргачлал
+          </button>
+          <button className={chatOpen ? "on" : ""} onClick={() => setChatOpen((o) => !o)}>
+            💬 AI Туслах
+          </button>
+        </nav>
+
         <div className="toggles">
           <div className="seg" role="tablist" aria-label="Хэрэглэгч">
             <button className={role === "herder" ? "on" : ""} onClick={() => setRole("herder")}>🐑 Малчин</button>
@@ -84,56 +249,283 @@ export default function Home() {
         </div>
       )}
 
-      <section className="timeline">
-        <div className="timeline-label">
-          <b>{fmtPeriod(period)}</b>
-          {view === "forecast" && targetDate && <span className="muted"> → таамаг: {fmtDate(targetDate)}</span>}
-        </div>
-        <input
-          type="range"
-          min="0"
-          max={Math.max(periods.length - 1, 0)}
-          value={Math.max(idx, 0)}
-          onChange={(e) => setIdx(Number(e.target.value))}
-          disabled={!periods.length}
-          aria-label="Он, үе сонгох"
-        />
-        <div className="years">
-          {[...new Set(periods.map((p) => p.year))].filter((y) => y % 5 === 1 || y === 2026).map((y) => (
-            <button key={y} onClick={() => setIdx(periods.findIndex((p) => p.year === y))}>{y}</button>
-          ))}
-        </div>
-      </section>
-
-      <section className="content">
-        <div className="map-wrap">
-          <DroughtMap
-            soums={mapData}
-            view={view}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            recommendations={role === "herder" ? detail?.recommendations : null}
-          />
-          <div className="legend">
-            {Object.entries(CLASSES).map(([k, c]) => (
-              <div key={k}><i style={{ background: c.color }} />{c.name} <b>{counts[k]}</b></div>
-            ))}
-            <div><i style={{ background: NO_DATA.color }} />{NO_DATA.name}</div>
+      {activeTab !== "guide" && (
+        <section className="timeline">
+          <div className="date-filters" aria-label="Он сар өдрийн шүүлтүүр">
+            <select
+              aria-label="Он сонгох"
+              value={currentParts.y || ""}
+              onChange={(e) => handleYearChange(Number(e.target.value))}
+              disabled={!availableYears.length}
+            >
+              {availableYears.map((y) => (
+                <option key={y} value={y}>{y} он</option>
+              ))}
+            </select>
+            <select
+              aria-label="Сар сонгох"
+              value={currentParts.m || ""}
+              onChange={(e) => handleMonthChange(Number(e.target.value))}
+              disabled={!monthsForYear.length}
+            >
+              {monthsForYear.map((m) => (
+                <option key={m} value={m}>{m}-р сар</option>
+              ))}
+            </select>
+            <select
+              aria-label="Өдөр сонгох"
+              value={idx >= 0 ? idx : ""}
+              onChange={(e) => setIdx(Number(e.target.value))}
+              disabled={!daysForMonth.length}
+            >
+              {daysForMonth.map((d) => (
+                <option key={d.index} value={d.index}>{d.d}-ний өдөр</option>
+              ))}
+            </select>
+            <div className="step-btns">
+              <button
+                type="button"
+                title="Өмнөх үе"
+                disabled={idx <= 0}
+                onClick={() => setIdx((i) => Math.max(0, i - 1))}
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                title="Дараах үе"
+                disabled={idx < 0 || idx >= periods.length - 1}
+                onClick={() => setIdx((i) => Math.min(periods.length - 1, i + 1))}
+              >
+                ▶
+              </button>
+            </div>
           </div>
-        </div>
-        <aside className="panel">
-          <SoumPanel
-            detail={detail}
-            loading={detailLoading}
-            role={role}
-            radiusKm={radiusKm}
-            setRadiusKm={setRadiusKm}
-            onSelect={setSelectedId}
-          />
-        </aside>
-      </section>
 
-      <FloatingChat period={period} role={role} radiusKm={radiusKm} />
+          <div className="timeline-slider-wrap">
+            <input
+              type="range"
+              min="0"
+              max={Math.max(periods.length - 1, 0)}
+              value={Math.max(idx, 0)}
+              onChange={(e) => setIdx(Number(e.target.value))}
+              disabled={!periods.length}
+              aria-label="Он, үе сонгох"
+            />
+          </div>
+
+          <div className="timeline-meta">
+            <b>{fmtPeriod(period)}</b>
+            {view === "forecast" && targetDate && (
+              <span className="muted"> → таамаг: {fmtDate(targetDate)}</span>
+            )}
+          </div>
+        </section>
+      )}
+
+      {activeTab === "map" && (
+        <section className="content">
+          <div className="map-wrap">
+            <div className="map-toolbar">
+              <div className="search-box" ref={searchRef}>
+                <span className="search-ico" aria-hidden="true">🔍</span>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setSearchOpen(true)}
+                  onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
+                  placeholder="Аймаг, сум хайх (ж: Архангай, Тариат)…"
+                  aria-label="Аймаг, сум хайх"
+                />
+                {(searchQuery || selectedAimag) && (
+                  <button type="button" className="search-clear" onClick={resetMapView} title="Цэвэрлэх">✕</button>
+                )}
+                {searchOpen && searchQuery.trim() && (
+                  <div className="search-drop">
+                    {searchResults.aimags.length === 0 && searchResults.soums.length === 0 ? (
+                      <div className="search-empty">Тохирох аймаг, сум олдсонгүй</div>
+                    ) : (
+                      <>
+                        {searchResults.aimags.length > 0 && (
+                          <div className="search-group">
+                            <div className="search-group-title">Аймгууд</div>
+                            {searchResults.aimags.map((a) => (
+                              <button key={a.name} type="button" className="search-item" onClick={() => selectAimagAndFocus(a)}>
+                                <span><b>{a.name}</b> аймаг</span>
+                                <span className="muted small">
+                                  {a.severe > 0 ? `Хүнд ${a.severe}` : a.moderate > 0 ? `Дунд ${a.moderate}` : "Хэвийн"} · {a.total} сум
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {searchResults.soums.length > 0 && (
+                          <div className="search-group">
+                            <div className="search-group-title">Сумд</div>
+                            {searchResults.soums.map((s) => {
+                              const info = classInfo(view === "forecast" ? s.pred_class : s.class_now);
+                              return (
+                                <button key={s.soum_id} type="button" className="search-item" onClick={() => selectSoumAndFocus(s.soum_id)}>
+                                  <span><b>{s.soum_name}</b> <span className="muted">· {s.aimag_name}</span></span>
+                                  <span className="dot-badge" style={{ color: info.color }}>
+                                    <i style={{ background: info.color }} />{info.name}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="map-actions">
+                <button
+                  type="button"
+                  className={"map-chip" + (showAimagLabels ? " on" : "")}
+                  onClick={() => setShowAimagLabels((v) => !v)}
+                  title="Аймгийн нэрийг газрын зураг дээр харуулах/нуух"
+                >
+                  🏷 Аймгийн нэр
+                </button>
+                {(selectedAimag || selectedId) && (
+                  <button type="button" className="map-chip" onClick={resetMapView} title="Бүх Монголыг харах">
+                    ↺ Бүх Монгол
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <DroughtMap
+              soums={mapData}
+              view={view}
+              selectedId={selectedId}
+              selectedAimag={selectedAimag}
+              onSelect={setSelectedId}
+              recommendations={role === "herder" ? detail?.recommendations : null}
+              showAimagLabels={showAimagLabels}
+              focusTarget={focusTarget}
+            />
+            <div className="legend">
+              {Object.entries(CLASSES).map(([k, c]) => (
+                <div key={k}><i style={{ background: c.color }} />{c.name} <b>{counts[k]}</b></div>
+              ))}
+              <div><i style={{ background: NO_DATA.color }} />{NO_DATA.name}</div>
+            </div>
+          </div>
+          <aside className="panel">
+            <SoumPanel
+              detail={detail}
+              loading={detailLoading}
+              role={role}
+              radiusKm={radiusKm}
+              setRadiusKm={setRadiusKm}
+              onSelect={selectSoumAndFocus}
+            />
+          </aside>
+        </section>
+      )}
+
+      {activeTab === "overview" && (
+        <section className="page-card">
+          <div className="row-between" style={{ marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+            <div>
+              <h2>Аймгуудын ган гачгийн тойм</h2>
+              <p className="muted small" style={{ margin: "4px 0 0" }}>
+                {fmtPeriod(period)} · {view === "forecast" ? "1 сарын дараах таамаг" : "Одоогийн байдал"} · Аймаг дээр дарж газрын зураг руу очно
+              </p>
+            </div>
+            <div className="overview-pills">
+              <span className="pill severe">Хүнд ган: <b>{counts[2]}</b></span>
+              <span className="pill moderate">Дунд ган: <b>{counts[1]}</b></span>
+              <span className="pill normal">Хэвийн: <b>{counts[0]}</b></span>
+            </div>
+          </div>
+          <div className="table-wrap">
+            <table className="overview-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Аймаг</th>
+                  <th>Нийт сум</th>
+                  <th>Хүнд ган</th>
+                  <th>Дунд ган</th>
+                  <th>Хэвийн</th>
+                  <th>Тархалт</th>
+                </tr>
+              </thead>
+              <tbody>
+                {aimagStats.map((a, i) => (
+                  <tr key={a.name} onClick={() => selectAimagAndFocus(a)}>
+                    <td className="muted">{i + 1}</td>
+                    <td><b>{a.name}</b></td>
+                    <td>{a.total}</td>
+                    <td style={{ color: CLASSES[2].color, fontWeight: a.severe ? 700 : 400 }}>{a.severe}</td>
+                    <td style={{ color: CLASSES[1].color, fontWeight: a.moderate ? 700 : 400 }}>{a.moderate}</td>
+                    <td style={{ color: CLASSES[0].color }}>{a.normal}</td>
+                    <td>
+                      <div className="bar">
+                        <span style={{ width: `${(a.severe / Math.max(a.total, 1)) * 100}%`, background: CLASSES[2].color }} />
+                        <span style={{ width: `${(a.moderate / Math.max(a.total, 1)) * 100}%`, background: CLASSES[1].color }} />
+                        <span style={{ width: `${(a.normal / Math.max(a.total, 1)) * 100}%`, background: CLASSES[0].color }} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {activeTab === "guide" && (
+        <section className="page-card guide">
+          <h2>Polaris AI — Аргачлал ба гарын авлага</h2>
+          <p className="muted">
+            Монгол Улсын 339 сумын ургалтын улирлын (5–9-р сар) ган гачгийн эрсдэлийг хиймэл дагуулын ажиглалт болон машин сургалтаар 1 сарын өмнө урьдчилан таамаглах систем.
+          </p>
+          <div className="guide-grid">
+            <div className="guide-box">
+              <h3>1. VCI ангилал (Kogan / UN-SPIDER)</h3>
+              <p>Ургамлын төлөвийн индекс (VCI, 0–100) нь тухайн сумын одоогийн ургамлын бүрхэвчийг 2001–2019 оны олон жилийн хамгийн муу болон хамгийн сайн үетэй харьцуулсан утга юм.</p>
+              <ul>
+                <li><b style={{ color: CLASSES[0].color }}>Хэвийн (&gt; 40):</b> Бэлчээр, ургамлын өсөлт хэвийн.</li>
+                <li><b style={{ color: CLASSES[1].color }}>Дунд ган (20–40):</b> Гангийн шинж тэмдэг илэрч эхэлсэн.</li>
+                <li><b style={{ color: CLASSES[2].color }}>Хүнд ган (&lt; 20):</b> Бэлчээр, ургацад ноцтой эрсдэлтэй.</li>
+              </ul>
+            </div>
+            <div className="guide-box">
+              <h3>2. Ойролцоох сум санал болгох оноо</h3>
+              <p>Малчин горимд сонгосон сумаас заасан радиус (50–400 км) доторх эрсдэл багатай сумдыг дараах жингээр эрэмбэлнэ:</p>
+              <ul>
+                <li><b>50% — Таамагласан аюулгүй байдал:</b> Ирэх сарын хүнд/дунд гангийн эрсдэл бага байх.</li>
+                <li><b>30% — Хур тунадас:</b> Сүүлийн 30 хоногийн хур тунадас олон жилийн дундажтай харьцуулахад их байх.</li>
+                <li><b>20% — Ойрын байдал:</b> Нүүдлийн зай ойр байх.</li>
+              </ul>
+            </div>
+            <div className="guide-box">
+              <h3>3. Өгөгдлийн эх сурвалж ба загвар</h3>
+              <ul>
+                <li><b>Ургамлын индекс:</b> MODIS NDVI (MOD13Q1, 16 хоногийн үе)</li>
+                <li><b>Цаг уур, хөрсний чийг:</b> ERA5-Land (хур тунадас, температур, хөрсний чийг)</li>
+                <li><b>Таамаглалын загвар:</b> Random Forest / XGBoost (t+2 үе буюу ~32 хоногийн дараах VCI ангилал)</li>
+                <li><b>AI Зөвлөх:</b> Gemini API (зөвхөн загварын тоон өгөгдөлд суурилсан, тоон шалгалттай)</li>
+              </ul>
+            </div>
+            <div className="guide-box warn">
+              <h3>4. Анхааруулга</h3>
+              <p>
+                Энэ систем нь шийдвэр гаргахад туслах мэдээллийн хэрэгсэл бөгөөд албан ёсны цаг уурын мэдээ, отор нүүдлийн зөвшөөрөл биш.
+                Отор нүүдэл хийхээс өмнө орон нутгийн засаг захиргаа, бэлчээрийн даацыг заавал тодруулна уу.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <FloatingChat period={period} role={role} radiusKm={radiusKm} open={chatOpen} setOpen={setChatOpen} />
 
       <footer className="foot">
         Өгөгдөл: MODIS NDVI (MOD13Q1), ERA5-Land · Загвар: Random Forest/XGBoost, VCI (Kogan) ангилал ·

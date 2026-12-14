@@ -68,6 +68,9 @@ class SupabaseStore:
     def __init__(self, url: str, key: str):
         self.base = url.rstrip("/") + "/rest/v1/"
         self.headers = supabase_headers(key)
+        self._periods_cached = lru_cache(maxsize=1)(self._fetch_periods)
+        self._period_cached = lru_cache(maxsize=64)(self._fetch_period)
+        self._history_cached = lru_cache(maxsize=256)(self._fetch_history)
 
     def _get(self, table: str, params: dict):
         q = urllib.parse.urlencode(params)
@@ -82,15 +85,24 @@ class SupabaseStore:
             raise DataSourceError(f"Supabase ({host}) руу холбогдож чадсангүй: {e.reason}. "
                                   "SUPABASE_URL зөв эсэх, интернэт холболтоо шалгана уу.") from e
 
-    def periods(self):
+    def _fetch_periods(self):
         return self._get("periods", {"select": "year,doy,date", "order": "year,doy"})
 
-    def period(self, year: int, doy: int):
+    def _fetch_period(self, year: int, doy: int):
         return self._get("predictions", {"select": "*", "year": f"eq.{year}", "doy": f"eq.{doy}"})
 
-    def soum_history(self, soum_id: str, year: int):
+    def _fetch_history(self, soum_id: str, year: int):
         return self._get("predictions", {"select": "*", "soum_id": f"eq.{soum_id}",
                                          "year": f"eq.{year}", "order": "doy"})
+
+    def periods(self):
+        return self._periods_cached()
+
+    def period(self, year: int, doy: int):
+        return self._period_cached(year, doy)
+
+    def soum_history(self, soum_id: str, year: int):
+        return self._history_cached(soum_id, year)
 
 
 @lru_cache

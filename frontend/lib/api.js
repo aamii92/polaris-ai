@@ -1,4 +1,14 @@
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const CACHE = new Map();
+const MAX_CACHE = 80;
+
+function cacheSet(key, val) {
+  if (CACHE.size >= MAX_CACHE) {
+    const firstKey = CACHE.keys().next().value;
+    CACHE.delete(firstKey);
+  }
+  CACHE.set(key, val);
+}
 
 async function request(path, options) {
   const res = await fetch(BASE + path, options);
@@ -13,11 +23,18 @@ async function request(path, options) {
   return res.json();
 }
 
+async function cachedGet(path, signal) {
+  if (CACHE.has(path)) return CACHE.get(path);
+  const data = await request(path, signal ? { signal } : undefined);
+  cacheSet(path, data);
+  return data;
+}
+
 export const api = {
-  periods: () => request("/api/periods"),
-  map: (year, doy) => request(`/api/map?year=${year}&doy=${doy}`),
-  soum: (id, year, doy, radiusKm) =>
-    request(`/api/soum/${encodeURIComponent(id)}?year=${year}&doy=${doy}&radius_km=${radiusKm}`),
+  periods: () => cachedGet("/api/periods"),
+  map: (year, doy, signal) => cachedGet(`/api/map?year=${year}&doy=${doy}`, signal),
+  soum: (id, year, doy, radiusKm, signal) =>
+    cachedGet(`/api/soum/${encodeURIComponent(id)}?year=${year}&doy=${doy}&radius_km=${radiusKm}`, signal),
   chat: (body) =>
     request("/api/chat", {
       method: "POST",

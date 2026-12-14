@@ -27,10 +27,16 @@ def recommend(origin: dict, period_rows: list, radius_km: float = DEFAULT_RADIUS
     if origin.get("center_lat") is None:
         return []
     own_risk = risk_score(origin)
+    seen_ids = {origin["soum_id"]}
+    seen_pairs = {(origin.get("soum_name"), origin.get("aimag_name"))}
     out = []
     for r in period_rows:
-        if r["soum_id"] == origin["soum_id"] or r.get("center_lat") is None or r.get("low_reliability") == 1:
+        sid = r.get("soum_id")
+        pair = (r.get("soum_name"), r.get("aimag_name"))
+        if not sid or sid in seen_ids or pair in seen_pairs or r.get("center_lat") is None or r.get("low_reliability") == 1:
             continue
+        seen_ids.add(sid)
+        seen_pairs.add(pair)
         d = haversine_km(origin["center_lat"], origin["center_lon"], r["center_lat"], r["center_lon"])
         if d > radius_km:
             continue
@@ -41,7 +47,7 @@ def recommend(origin: dict, period_rows: list, radius_km: float = DEFAULT_RADIUS
         score = (WEIGHTS["safety"] * (1 - risk) + WEIGHTS["rain"] * rain
                  + WEIGHTS["near"] * (1 - d / radius_km))
         out.append({
-            "soum_id": r["soum_id"], "soum_name": r["soum_name"], "aimag_name": r.get("aimag_name"),
+            "soum_id": sid, "soum_name": r["soum_name"], "aimag_name": r.get("aimag_name"),
             "center_lat": r["center_lat"], "center_lon": r["center_lon"],
             "distance_km": round(d), "pred_class": r.get("pred_class"),
             "risk_pct": round(risk * 100), "vci_now": None if r.get("vci") is None else round(r["vci"]),
