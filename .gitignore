@@ -9,3 +9,4 @@ node_modules/
 .next/
 .vercel/
 models/*.joblib
+.env.local
