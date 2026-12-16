@@ -4,7 +4,7 @@
 """
 import re
 
-from advisor import CLASS_MN, CHAT_SYSTEM_PROMPT, build_facts, _fallback_text
+from advisor import CLASS_MN, CHAT_SYSTEM_PROMPT, build_facts, admin_terms, _fallback_text
 from recommend import recommend, risk_score
 
 # --- Нэр таних: кирилл, латин бичвэрийг нэг "бүдүүвч латин" хэлбэрт шилжүүлж харьцуулна ---
@@ -92,7 +92,7 @@ def general_facts(rows: list, question: str, role: str, radius_km: float, histor
         by_aimag.setdefault(r.get("aimag_name") or "?", []).append(r)
     aimag_list = []
     for a, rs in by_aimag.items():
-        aimag_list.append({"aimag": a, "soums": len(rs),
+        aimag_list.append({"aimag": a, "admin": admin_terms(a), "soums": len(rs),
                            "forecast_severe_soums": sum(1 for r in rs if r.get("pred_class") == 2),
                            "forecast_moderate_soums": sum(1 for r in rs if r.get("pred_class") == 1),
                            "forecast_normal_soums": sum(1 for r in rs if r.get("pred_class") == 0)})
@@ -100,12 +100,17 @@ def general_facts(rows: list, question: str, role: str, radius_km: float, histor
     facts["aimags_most_risk_first"] = aimag_list
 
     ranked = sorted(rows, key=risk_score, reverse=True)
-    facts["highest_risk_soums"] = [{"soum": r["soum_name"], "aimag": r.get("aimag_name"), "forecast_class": cls(r),
+    facts["highest_risk_soums"] = [{"soum": r["soum_name"], "aimag": r.get("aimag_name"), "admin": admin_terms(r.get("aimag_name")), "forecast_class": cls(r),
                                     "risk_pct": round(risk_score(r) * 100)} for r in ranked[:8]]
     safe = [r for r in reversed(ranked) if r.get("low_reliability") != 1][:8]
-    facts["lowest_risk_soums"] = [{"soum": r["soum_name"], "aimag": r.get("aimag_name"), "forecast_class": cls(r),
+    facts["lowest_risk_soums"] = [{"soum": r["soum_name"], "aimag": r.get("aimag_name"), "admin": admin_terms(r.get("aimag_name")), "forecast_class": cls(r),
                                    "risk_pct": round(risk_score(r) * 100)} for r in safe]
 
+    try:
+        from context import season_today
+        facts["season_today"] = season_today()
+    except Exception:
+        pass
     hit_aimags, hit_soums = find_mentions(question, rows)
     if hit_aimags:
         facts["asked_aimags"] = [{
@@ -148,10 +153,10 @@ def general_fallback(question: str, f: dict) -> str:
     if f.get("asked_aimags"):
         for a in f["asked_aimags"]:
             risky = [s for s in a["soums"] if s["forecast_class"] != "Хэвийн"][:5]
-            lines.append(f"**{a['aimag']}:** " + (", ".join(f"{s['soum']} ({s['forecast_class']})" for s in risky)
+            lines.append(f"**{admin_terms(a['aimag'])['region_name']}:** " + (", ".join(f"{s['soum']} ({s['forecast_class']})" for s in risky)
                                                   if risky else "ган таамаглагдсан сум алга."))
     else:
         top = f.get("aimags_most_risk_first", [])[:3]
-        lines.append("Эрсдэл хамгийн их аймгууд: " + ", ".join(
-            f"{a['aimag']} ({a['forecast_severe_soums']} сум хүнд, {a['forecast_moderate_soums']} сум дунд ган)" for a in top))
+        lines.append("Эрсдэл хамгийн их аймаг, хотууд: " + ", ".join(
+            f"{admin_terms(a['aimag'])['region_name']} ({a['forecast_severe_soums']} {admin_terms(a['aimag'])['unit_type']} хүнд, {a['forecast_moderate_soums']} {admin_terms(a['aimag'])['unit_type']} дунд ган)" for a in top))
     return "\n\n".join(lines)

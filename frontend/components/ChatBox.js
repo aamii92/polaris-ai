@@ -4,8 +4,8 @@ import { api } from "../lib/api";
 import { miniMarkdown } from "../lib/format";
 
 const SOUM_SUGGESTIONS = {
-  herder: ["Манайх хаашаа нүүвэл дээр вэ?", "Ирэх сард бэлчээр ямар байх вэ?", "Өвс тэжээлээ одооноос бэлдэх үү?"],
-  farmer: ["Ирэх сард ган болох уу?", "Усалгаагаа яаж төлөвлөх вэ?", "Хөрсний чийг ямар байна?"],
+  herder: ["Хаашаа нүүвэл дээр вэ?", "Өнөөдрийн цаг агаар ямар байна?", "Ирэх сард бэлчээр ямар байх вэ?", "Энэ сард юу хийх вэ?", "Өвс тэжээлээ одооноос бэлдэх үү?", "Манай сум улсад эрсдэлийн хувьд хэд дэх вэ?"],
+  farmer: ["Ирэх сард ган болох уу?", "Усалгаагаа яаж төлөвлөх вэ?", "Бага хоногт бороо орох уу?", "Хөрсний чийг ямар байна?", "Энэ сард юу хийх вэ?", "Ургацын эрсдэл ямар байна?"],
 };
 const GENERAL_SUGGESTIONS = {
   herder: ["Энэ сард аль аймгуудад ган их байна?", "Бэлчээр сайтай бүс нутаг хаана байна?", "Говь-Алтай аймагт байдал ямар байна?"],
@@ -91,7 +91,7 @@ export default function ChatBox({ soum, period, role, radiusKm, compactHead = fa
 
       {messages.length > 0 && !loading && (
         <div className="chips compact">
-          {SUGGESTIONS[role].filter((s) => !messages.some((m) => m.text === s)).slice(0, 2).map((s) => (
+          {SUGGESTIONS[role].filter((s) => !messages.some((m) => m.text === s)).slice(0, 3).map((s) => (
             <button key={s} className="chip" onClick={() => send(s)}>{s}</button>
           ))}
         </div>

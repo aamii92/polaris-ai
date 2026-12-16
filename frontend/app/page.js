@@ -2,9 +2,10 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { CLASSES, NO_DATA, classInfo, fmtDate, fmtPeriod, normalizeSearch } from "../lib/format";
+import { CLASSES, NO_DATA, classInfo, distanceKm, fmtDate, fmtPeriod, normalizeSearch, regionLabel, regionShort, unitWord, seasonOfMonth, SEASONS } from "../lib/format";
 import SoumPanel from "../components/SoumPanel";
 import FloatingChat from "../components/FloatingChat";
+import SeasonBanner from "../components/SeasonBanner";
 
 const DroughtMap = dynamic(() => import("../components/DroughtMap"), {
   ssr: false,
@@ -37,6 +38,7 @@ export default function Home() {
   const [focusTarget, setFocusTarget] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
   const searchRef = useRef(null);
 
   const period = periods[idx];
@@ -197,6 +199,46 @@ export default function Home() {
     }
   }
 
+  function locateMe() {
+    if (!navigator.geolocation) {
+      setError("Таны хөтөч байршил тодорхойлохыг дэмжихгүй байна");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        let best = null;
+        let bestD = Infinity;
+        for (const s of mapData || []) {
+          if (s.center_lat == null) continue;
+          const d = distanceKm(latitude, longitude, s.center_lat, s.center_lon);
+          if (d < bestD) { bestD = d; best = s; }
+        }
+        setLocating(false);
+        if (best && bestD <= 300) {
+          setSearchQuery("");
+          selectSoumAndFocus(best.soum_id);
+        } else {
+          setError("Таны байршил Монгол орны хүрээнд олдсонгүй");
+        }
+      },
+      () => {
+        setLocating(false);
+        setError("Байршил тодорхойлох зөвшөөрөл өгөөгүй байна");
+      },
+      { timeout: 8000 }
+    );
+  }
+
+  function onSearchKeyDown(e) {
+    if (e.key === "Escape") setSearchOpen(false);
+    if (e.key === "Enter") {
+      if (searchResults.soums[0]) selectSoumAndFocus(searchResults.soums[0].soum_id);
+      else if (searchResults.aimags[0]) selectAimagAndFocus(searchResults.aimags[0]);
+    }
+  }
+
   function resetMapView() {
     setSelectedAimag(null);
     setSearchQuery("");
@@ -212,7 +254,7 @@ export default function Home() {
           <span className="logo">✦</span>
           <div>
             <h1>Polaris AI</h1>
-            <p>Ургалтын улирлын ган гачгийн эрт сэрэмжлүүлэг · 339 сум</p>
+            <p>Ургалтын улирлын ган гачгийн эрт сэрэмжлүүлэг · 339 сум, дүүрэг</p>
           </div>
         </div>
 
@@ -242,6 +284,68 @@ export default function Home() {
           </div>
         </div>
       </header>
+
+      <section className="searchbar">
+      <div className="search-box" ref={searchRef}>
+        <span className="search-ico" aria-hidden="true">🔍</span>
+        <input
+          type="text"
+          value={searchQuery}
+          onFocus={() => setSearchOpen(true)}
+          onKeyDown={onSearchKeyDown}
+          onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
+          placeholder="Нутаг, сумаа хайх — ж: Архангай, Тариат, Tariat…"
+          aria-label="Аймаг, хот, сум, дүүрэг хайх"
+        />
+        {(searchQuery || selectedAimag) && (
+          <button type="button" className="search-clear" onClick={resetMapView} title="Цэвэрлэх">✕</button>
+        )}
+        {searchOpen && searchQuery.trim() && (
+          <div className="search-drop">
+            {searchResults.aimags.length === 0 && searchResults.soums.length === 0 ? (
+              <div className="search-empty">Тохирох аймаг, хот, сум, дүүрэг олдсонгүй</div>
+            ) : (
+              <>
+                {searchResults.aimags.length > 0 && (
+                  <div className="search-group">
+                    <div className="search-group-title">Аймаг, хот</div>
+                    {searchResults.aimags.map((a) => (
+                      <button key={a.name} type="button" className="search-item" onClick={() => selectAimagAndFocus(a)}>
+                        <span><b>{regionShort(a.name)}</b>{a.name === "Улаанбаатар" ? "" : " аймаг"}</span>
+                        <span className="muted small">
+                          {a.severe > 0 ? `Хүнд ${a.severe}` : a.moderate > 0 ? `Дунд ${a.moderate}` : "Хэвийн"} · {a.total} {unitWord(a.name)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {searchResults.soums.length > 0 && (
+                  <div className="search-group">
+                    <div className="search-group-title">Сум, дүүрэг</div>
+                    {searchResults.soums.map((s) => {
+                      const info = classInfo(view === "forecast" ? s.pred_class : s.class_now);
+                      return (
+                        <button key={s.soum_id} type="button" className="search-item" onClick={() => selectSoumAndFocus(s.soum_id)}>
+                          <span><b>{s.soum_name}</b> <span className="muted">· {regionShort(s.aimag_name)}</span></span>
+                          <span className="dot-badge" style={{ color: info.color }}>
+                            <i style={{ background: info.color }} />{info.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+        <button type="button" className="locate-btn" onClick={locateMe} disabled={locating || !mapData} title="Миний байршилд хамгийн ойр сумыг олох">
+          {locating ? "Хайж байна…" : "📍 Миний байршил"}
+        </button>
+      </section>
+
+      <SeasonBanner role={role} period={period} />
 
       {error && (
         <div className="error" onClick={() => setError(null)}>
@@ -316,6 +420,11 @@ export default function Home() {
 
           <div className="timeline-meta">
             <b>{fmtPeriod(period)}</b>
+            {currentParts.m ? (
+              <span className="season-chip">
+                {SEASONS[seasonOfMonth(currentParts.m)].icon} {SEASONS[seasonOfMonth(currentParts.m)].name}
+              </span>
+            ) : null}
             {view === "forecast" && targetDate && (
               <span className="muted"> → таамаг: {fmtDate(targetDate)}</span>
             )}
@@ -327,60 +436,6 @@ export default function Home() {
         <section className="content">
           <div className="map-wrap">
             <div className="map-toolbar">
-              <div className="search-box" ref={searchRef}>
-                <span className="search-ico" aria-hidden="true">🔍</span>
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onFocus={() => setSearchOpen(true)}
-                  onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
-                  placeholder="Аймаг, сум хайх (ж: Архангай, Тариат)…"
-                  aria-label="Аймаг, сум хайх"
-                />
-                {(searchQuery || selectedAimag) && (
-                  <button type="button" className="search-clear" onClick={resetMapView} title="Цэвэрлэх">✕</button>
-                )}
-                {searchOpen && searchQuery.trim() && (
-                  <div className="search-drop">
-                    {searchResults.aimags.length === 0 && searchResults.soums.length === 0 ? (
-                      <div className="search-empty">Тохирох аймаг, сум олдсонгүй</div>
-                    ) : (
-                      <>
-                        {searchResults.aimags.length > 0 && (
-                          <div className="search-group">
-                            <div className="search-group-title">Аймгууд</div>
-                            {searchResults.aimags.map((a) => (
-                              <button key={a.name} type="button" className="search-item" onClick={() => selectAimagAndFocus(a)}>
-                                <span><b>{a.name}</b> аймаг</span>
-                                <span className="muted small">
-                                  {a.severe > 0 ? `Хүнд ${a.severe}` : a.moderate > 0 ? `Дунд ${a.moderate}` : "Хэвийн"} · {a.total} сум
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        {searchResults.soums.length > 0 && (
-                          <div className="search-group">
-                            <div className="search-group-title">Сумд</div>
-                            {searchResults.soums.map((s) => {
-                              const info = classInfo(view === "forecast" ? s.pred_class : s.class_now);
-                              return (
-                                <button key={s.soum_id} type="button" className="search-item" onClick={() => selectSoumAndFocus(s.soum_id)}>
-                                  <span><b>{s.soum_name}</b> <span className="muted">· {s.aimag_name}</span></span>
-                                  <span className="dot-badge" style={{ color: info.color }}>
-                                    <i style={{ background: info.color }} />{info.name}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-
               <div className="map-actions">
                 <button
                   type="button"
@@ -432,7 +487,7 @@ export default function Home() {
         <section className="page-card">
           <div className="row-between" style={{ marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
             <div>
-              <h2>Аймгуудын ган гачгийн тойм</h2>
+              <h2>Аймаг, хотын ган гачгийн тойм</h2>
               <p className="muted small" style={{ margin: "4px 0 0" }}>
                 {fmtPeriod(period)} · {view === "forecast" ? "1 сарын дараах таамаг" : "Одоогийн байдал"} · Аймаг дээр дарж газрын зураг руу очно
               </p>
@@ -448,8 +503,8 @@ export default function Home() {
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Аймаг</th>
-                  <th>Нийт сум</th>
+                  <th>Аймаг / хот</th>
+                  <th>Нийт сум, дүүрэг</th>
                   <th>Хүнд ган</th>
                   <th>Дунд ган</th>
                   <th>Хэвийн</th>
@@ -460,7 +515,7 @@ export default function Home() {
                 {aimagStats.map((a, i) => (
                   <tr key={a.name} onClick={() => selectAimagAndFocus(a)}>
                     <td className="muted">{i + 1}</td>
-                    <td><b>{a.name}</b></td>
+                    <td><b>{regionShort(a.name)}</b>{a.name === "Улаанбаатар" ? <span className="muted small"> · дүүргүүд</span> : null}</td>
                     <td>{a.total}</td>
                     <td style={{ color: CLASSES[2].color, fontWeight: a.severe ? 700 : 400 }}>{a.severe}</td>
                     <td style={{ color: CLASSES[1].color, fontWeight: a.moderate ? 700 : 400 }}>{a.moderate}</td>
@@ -484,7 +539,7 @@ export default function Home() {
         <section className="page-card guide">
           <h2>Polaris AI — Аргачлал ба гарын авлага</h2>
           <p className="muted">
-            Монгол Улсын 339 сумын ургалтын улирлын (5–9-р сар) ган гачгийн эрсдэлийг хиймэл дагуулын ажиглалт болон машин сургалтаар 1 сарын өмнө урьдчилан таамаглах систем.
+            Монгол Улсын 339 сум, дүүргийн (Улаанбаатар хотын 9 дүүрэг орно) ургалтын улирлын (5–9-р сар) ган гачгийн эрсдэлийг хиймэл дагуулын ажиглалт болон машин сургалтаар 1 сарын өмнө урьдчилан таамаглах систем.
           </p>
           <div className="guide-grid">
             <div className="guide-box">

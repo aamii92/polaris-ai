@@ -1,15 +1,15 @@
 :root {
-  --bg: #f5f6f4;
-  --ink: #17202b;
-  --muted: #667085;
-  --line: #e3e6ea;
-  --card: #ffffff;
-  --accent: #1d4ed8;
+  --bg: #0b2a1a;
+  --ink: #14201a;
+  --muted: #5b6b61;
+  --line: #dde6df;
+  --card: rgba(255, 255, 255, 0.94);
+  --accent: #15803d;
   --radius: 14px;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink);
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 15px; }
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 16px; }
 button { font: inherit; cursor: pointer; }
 h1, h2, h3, h4 { margin: 0; }
 .muted { color: var(--muted); }
@@ -228,3 +228,121 @@ h4 { font-size: 14px; margin-top: 4px; }
   .fchat { right: 12px; left: 12px; width: auto; bottom: 84px; height: 70vh; }
   .fab { right: 14px; bottom: 14px; }
 }
+
+
+/* =====================================================================
+   ТЕМ: Ойн төгөлийн дэвсгэр — итгэл төрүүлсэн, дулаан, ойлгомжтой
+   ===================================================================== */
+body {
+  background:
+    linear-gradient(180deg, rgba(6, 40, 26, .22) 0%, rgba(6, 40, 26, .34) 60%, rgba(4, 30, 20, .5) 100%),
+    url("/bg-sky.jpg") center / cover no-repeat fixed;
+  min-height: 100vh;
+}
+
+/* Дээд хэсэг: шилэн (glass) самбар */
+.top { background: rgba(8, 40, 24, .55); border: 1px solid rgba(255,255,255,.16); border-radius: 18px;
+  padding: 12px 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.brand h1 { color: #fff; font-size: 22px; }
+.brand p { color: rgba(255,255,255,.78); }
+.logo { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 14px rgba(34,197,94,.45); }
+.nav-menu { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); }
+.nav-menu button { color: rgba(255,255,255,.85); padding: 9px 14px; }
+.nav-menu button:hover { background: rgba(255,255,255,.14); color: #fff; }
+.nav-menu button.on { background: #fff; color: #14532d; }
+.seg { background: rgba(255,255,255,.9); }
+.seg button { padding: 9px 13px; }
+.seg button.on { color: #14532d; }
+
+/* Агуулгын карт бүр: цайвар, уншигдахуйц */
+.timeline, .panel, .page-card, .map-wrap { background: var(--card); border-color: rgba(255,255,255,.55);
+  box-shadow: 0 8px 28px rgba(0, 20, 10, .28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.card { background: #fff; }
+.card.highlight { border-color: #bbe5c8; background: #f2fbf5; }
+.foot { color: #fff; background: rgba(6, 40, 26, .55); border-radius: 12px; padding: 10px 14px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.error { box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+
+/* Хайлтын самбар — хамгийн тод, хурдан олдох */
+.searchbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.searchbar .search-box { flex: 1 1 320px; width: auto; max-width: 640px; min-height: 52px; padding: 0 14px;
+  border-radius: 14px; border: 2px solid rgba(255,255,255,.7); background: #fff; box-shadow: 0 6px 22px rgba(0,20,10,.3); }
+.searchbar .search-box:focus-within { border-color: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.35), 0 6px 22px rgba(0,20,10,.3); }
+.searchbar .search-ico { font-size: 18px; opacity: .8; margin-right: 8px; }
+.searchbar .search-box input { font-size: 16px; padding: 14px 4px; }
+.searchbar .search-drop { z-index: 900; max-height: 380px; }
+.search-item { padding: 10px 10px; font-size: 15px; }
+.search-item:hover { background: #effaf2; }
+.locate-btn { min-height: 52px; border: 0; border-radius: 14px; padding: 0 20px; font-size: 15px; font-weight: 600; color: #fff;
+  background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 6px 20px rgba(21,128,61,.45); }
+.locate-btn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.locate-btn:disabled { opacity: .65; cursor: wait; }
+
+.map-toolbar { justify-content: flex-end; }
+.map-chip.on { background: #e8f7ee; border-color: #86d3a1; color: #14532d; }
+.map-chip:hover { border-color: #86d3a1; }
+
+/* Нүүдлийн санал: газрын зурагтай ижил цэнхэр дугаар */
+.recs li::before { background: #1d4ed8; }
+.recs li:hover { border-color: #b8c4f5; background: #f8f9ff; }
+
+/* Чат ба бусад хөх өнгийг ногоон болгох */
+.fab, .fchat-head { background: linear-gradient(135deg, #16a34a, #0f766e); }
+.fab { box-shadow: 0 8px 24px rgba(21,128,61,.45); }
+.chat { border-color: #bfe3cb; background: #f6fbf7; }
+.chat-head { border-bottom-color: #d8eddf; }
+.chat-input { border-top-color: #d8eddf; }
+.chip { border-color: #bfe3cb; }
+.chip:hover { background: #ecf8f0; }
+.chat-input input:focus { outline-color: #bfe3cb; }
+.advice-box { border-color: #bfe3cb; background: #f6fbf7; }
+.date-filters select:focus { outline-color: #bfe3cb; }
+.table-wrap .overview-table tbody tr:hover { background: #f3fbf6; }
+
+/* Цаг агаарын карт */
+.weather { border: 1px solid #cfe8d8; background: linear-gradient(180deg, #f3fbf6, #ffffff); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.weather.skeleton, .weather-err { color: var(--muted); font-size: 14px; }
+.weather-err { background: #fff8eb; border-color: #f3d79b; color: #8a5a00; }
+.weather-title { font-weight: 700; font-size: 15px; }
+.weather-now { display: grid; grid-template-columns: auto auto 1fr; gap: 14px; align-items: center; }
+.weather-icon { font-size: 46px; line-height: 1; }
+.weather-temp { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.weather-desc { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.weather-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.weather-facts li { display: flex; justify-content: space-between; gap: 8px; }
+.weather-facts span { color: var(--muted); }
+.weather-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.wday { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; text-align: center; display: grid; gap: 3px; font-size: 12px; }
+.wday-name { color: var(--muted); font-weight: 600; }
+.wday-ico { font-size: 22px; }
+.wday-t b { font-size: 14px; } .wday-t span { color: var(--muted); margin-left: 4px; }
+.wday-r { color: #0369a1; }
+.weather-src { margin: 0; }
+
+@media (max-width: 960px) {
+  .searchbar .search-box { max-width: none; flex-basis: 100%; }
+  .locate-btn { flex: 1; }
+  .weather-now { grid-template-columns: auto 1fr; }
+  .weather-facts { grid-column: 1 / -1; }
+}
+
+/* ---------- Улирлын онцлог ---------- */
+.season { border-radius: 14px; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.92);
+  box-shadow: 0 6px 20px rgba(0,20,10,.2); overflow: hidden; backdrop-filter: blur(6px); }
+.season-winter { background: linear-gradient(135deg, rgba(235,245,255,.96), rgba(255,255,255,.94)); border-color: #bcd6f0; }
+.season-spring { background: linear-gradient(135deg, rgba(240,252,240,.96), rgba(255,255,255,.94)); }
+.season-summer { background: linear-gradient(135deg, rgba(255,250,230,.96), rgba(255,255,255,.94)); border-color: #f0dc9b; }
+.season-autumn { background: linear-gradient(135deg, rgba(255,243,230,.96), rgba(255,255,255,.94)); border-color: #f0cfa0; }
+.season-head { width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px;
+  border: 0; background: transparent; text-align: left; font-size: 15px; color: var(--ink); }
+.season-ico { font-size: 24px; }
+.season-title { flex: 1 1 260px; }
+.season-precip { font-size: 13px; background: rgba(0,0,0,.06); padding: 3px 10px; border-radius: 999px; }
+.season-toggle { font-size: 12px; color: var(--muted); }
+.season-body { padding: 0 16px 12px; display: grid; gap: 8px; }
+.season-body ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; line-height: 1.5; }
+.season-note { font-size: 13px; background: rgba(255,255,255,.75); border: 1px dashed #c9d6cc; border-radius: 10px; padding: 8px 10px; }
+.season-chip { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 600; background: #eef6f0;
+  border: 1px solid #cfe3d6; color: #14532d; padding: 2px 9px; border-radius: 999px; }
+.wday-r.snow { color: #1e6fa8; }
+.wday-r.none { color: #9aa7a0; }

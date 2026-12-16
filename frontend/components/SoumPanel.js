@@ -1,7 +1,8 @@
 "use client";
-import { classInfo, fmtDate, pct } from "../lib/format";
+import { classInfo, fmtDate, pct, regionLabel, regionShort, isCapital } from "../lib/format";
 import VciChart from "./VciChart";
 import ChatBox from "./ChatBox";
+import WeatherCard from "./WeatherCard";
 
 function Badge({ cls, big }) {
   const c = classInfo(cls);
@@ -17,9 +18,10 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
   if (!detail)
     return (
       <div className="panel-empty">
-        <h3>Сумаа сонгоно уу</h3>
-        <p className="muted">Газрын зураг дээрх сум дээр дарж ган гачгийн эрсдэл, ирэх сарын таамаг
+        <h3>Нутгаа сонгоно уу</h3>
+        <p className="muted">Дээрх хайлтаар эсвэл газрын зураг дээрх сум, дүүрэг дээр дарж ган гачгийн эрсдэл, ирэх сарын таамаг, өнөөдрийн цаг агаар
           {role === "herder" ? ", нүүж болох ойролцоох сумдыг" : ""} харна.</p>
+        <p className="muted small">💡 «📍 Миний байршил» товчоор хамгийн ойр сумаа шууд олж болно.</p>
       </div>
     );
 
@@ -37,7 +39,7 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
       <div className="soum-head">
         <div>
           <h2>{s.soum_name}</h2>
-          <div className="muted">{s.aimag_name} аймаг</div>
+          <div className="muted">{regionLabel(s.aimag_name)}</div>
         </div>
         {s.low_reliability === 1 && <span className="warn-chip" title="Ургамал маш сийрэг тул VCI найдвар багатай">Говь · найдвар бага</span>}
       </div>
@@ -59,6 +61,8 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
         </div>
       </div>
 
+      <WeatherCard lat={s.center_lat} lon={s.center_lon} name={s.soum_name} />
+
       <h4>Ургамлын төлөв (VCI) — {s.year} он</h4>
       <VciChart history={detail.history} currentDoy={s.doy} />
       <p className="muted small">VCI 0–100: олон жилийн хамгийн муу үеэс хамгийн сайн үе хүртэлх байршил. 40-өөс доош бол ган.</p>
@@ -66,20 +70,20 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
       {role === "herder" && (
         <>
           <div className="row-between">
-            <h4>Нүүж болох ойролцоох сумд</h4>
+            <h4>Нүүж болох ойролцоох {isCapital(s.aimag_name) ? "сум, дүүрэг" : "сумд"}</h4>
             <label className="radius">
               {radiusKm} км
               <input type="range" min="50" max="400" step="25" value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} />
             </label>
           </div>
           {recs.length === 0 ? (
-            <p className="muted small">{radiusKm} км дотор эрсдэл нь энэ сумаас бага сум олдсонгүй.</p>
+            <p className="muted small">{radiusKm} км дотор эрсдэл нь энээс бага сум, дүүрэг олдсонгүй.</p>
           ) : (
             <ol className="recs">
               {recs.map((r) => (
                 <li key={r.soum_id} onClick={() => onSelect(r.soum_id)}>
                   <div>
-                    <b>{r.soum_name}</b> <span className="muted">· {r.aimag_name}</span>
+                    <b>{r.soum_name}</b> <span className="muted">· {regionShort(r.aimag_name)}</span>
                     <div className="small muted">{r.distance_km} км · эрсдэл {r.risk_pct}% · хур {pct(r.rain_pct_of_normal)}</div>
                   </div>
                   <div className="rec-right">

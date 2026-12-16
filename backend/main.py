@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from data import get_store, DataSourceError
 from recommend import recommend, DEFAULT_RADIUS_KM, risk_score
+from context import build_context
 from advisor import advise, chat, run_chat, build_facts, CLASS_MN, SUGGESTED_QUESTIONS
 from general import general_facts, general_fallback, find_mentions, GENERAL_PROMPT, GENERAL_SUGGESTIONS
 
@@ -138,6 +139,10 @@ def chat_endpoint(req: ChatRequest):
     hist = get_store().soum_history(req.soum_id, req.year)
     # Хэрэглэгч сонгосон сумаасаа өөр аймаг/сумын талаар асуусан бол нэмэлт өгөгдөл хавсаргана
     extra = {}
+    try:
+        extra.update(build_context(origin, rows, hist, req.role, req.radius_km))
+    except Exception as e:      # нэмэлт контекст алдаатай болсон ч чат зогсохгүй
+        print("context error:", e)
     hit_aimags, hit_soums = find_mentions(q, rows)
     other_soums = [r for r in hit_soums if r["soum_id"] != req.soum_id]
     if other_soums:
