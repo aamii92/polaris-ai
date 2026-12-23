@@ -22,7 +22,10 @@ from advisor import advise, chat, run_chat, build_facts, CLASS_MN, SUGGESTED_QUE
 from push import PushError, public_key as push_public_key, subscribe as push_subscribe, unsubscribe as push_unsubscribe
 from general import general_facts, general_fallback, find_mentions, GENERAL_PROMPT, GENERAL_SUGGESTIONS
 
+from voice import router as voice_router
+
 app = FastAPI(title="Polaris AI API", version="0.1")
+app.include_router(voice_router)
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,

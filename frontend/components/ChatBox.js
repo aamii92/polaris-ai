@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { miniMarkdown } from "../lib/format";
+import useNetStatus from "../lib/useNetStatus";
+import useVoice from "../lib/useVoice";
 
 const SOUM_SUGGESTIONS = {
   herder: ["Хаашаа нүүвэл дээр вэ?", "Цасан шуурга, хүйтрэл болох уу?", "Өнөөдрийн цаг агаар ямар байна?", "Ирэх сард бэлчээр ямар байх вэ?", "Энэ сард юу хийх вэ?", "Өвс тэжээлээ одооноос бэлдэх үү?", "Манай сум улсад эрсдэлийн хувьд хэд дэх вэ?"],
@@ -23,6 +25,20 @@ export default function ChatBox({ soum, period, role, radiusKm, compactHead = fa
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const endRef = useRef(null);
+  const inputRef = useRef(null);
+  const online = useNetStatus();
+  const voice = useVoice(online, (transcript) => {
+    const next = [input.trim(), transcript].filter(Boolean).join(" ");
+    if (next.length > 500) throw new Error("Асуулт 500 тэмдэгтээс хэтэрлээ. Бичвэрээ богиносгоод дахин оролдоорой.");
+    setInput(next);
+    // Input becomes editable after transcription.
+    requestAnimationFrame(() => inputRef.current?.focus());
+  });
+  const recording = voice.mode === "recording";
+  const processing = voice.mode === "permission" || voice.mode === "transcribing";
+  const voiceBusy = recording || processing;
+  const awaitingMic = voice.mode === "permission";
+  const micLabel = recording ? "Дуу бичиж дуусгах" : processing ? "Дуу бичихийг цуцлах" : "Дуугаар асуух";
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -30,7 +46,8 @@ export default function ChatBox({ soum, period, role, radiusKm, compactHead = fa
 
   async function send(text) {
     const q = (text ?? input).trim();
-    if (!q || loading) return;
+    if (!q || loading || voiceBusy) return;
+    voice.stop();
     const history = messages.map((m) => ({ role: m.role, text: m.text }));
     setMessages((m) => [...m, { role: "user", text: q }]);
     setInput("");
@@ -64,7 +81,7 @@ export default function ChatBox({ soum, period, role, radiusKm, compactHead = fa
         {messages.length === 0 && (
           <div className="chips">
             {SUGGESTIONS[role].map((s) => (
-              <button key={s} className="chip" onClick={() => send(s)}>{s}</button>
+              <button key={s} className="chip" onClick={() => send(s)} disabled={voiceBusy || loading}>{s}</button>
             ))}
           </div>
         )}
@@ -74,6 +91,15 @@ export default function ChatBox({ soum, period, role, radiusKm, compactHead = fa
           ) : (
             <div key={i} className={"msg bot" + (m.error ? " err" : "")}>
               <div dangerouslySetInnerHTML={{ __html: miniMarkdown(m.text) }} />
+              {!m.error && m.text && (
+                <button type="button" className={"chat-speak" + (voice.index === i ? " active" : "")}
+                  disabled={!online || !voice.canPlay || voiceBusy}
+                  title={!online ? "Интернэт хэрэгтэй" : undefined}
+                  onClick={() => voice.speak(m.text, i)}>
+                  <span aria-hidden="true">{voice.index === i ? "■" : "🔊"}</span>
+                  {voice.index === i ? (voice.mode === "generating" ? "Цуцлах" : "Зогсоох") : "Хариултыг сонсох"}
+                </button>
+              )}
               {m.check && (
                 <div className="msg-meta">
                   {m.check.ok ? <span className="ok">✓ Тоонууд өгөгдөлтэй таарсан</span> : <span />}
@@ -90,22 +116,33 @@ export default function ChatBox({ soum, period, role, radiusKm, compactHead = fa
       {messages.length > 0 && !loading && (
         <div className="chips compact">
           {SUGGESTIONS[role].filter((s) => !messages.some((m) => m.text === s)).slice(0, 3).map((s) => (
-            <button key={s} className="chip" onClick={() => send(s)}>{s}</button>
+            <button key={s} className="chip" onClick={() => send(s)} disabled={voiceBusy || loading}>{s}</button>
           ))}
         </div>
       )}
 
+      {voice.message && <div className={"chat-voice-status" + (voice.error ? " err" : "")} role={voice.error ? "alert" : "status"}>{voice.message}</div>}
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <input
+          ref={inputRef}
+          aria-label="Асуулт"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={general ? "Жишээ: Архангайн Тариат суманд ган болох уу?"
             : role === "herder" ? "Жишээ: Отор хаашаа гарах вэ?" : "Жишээ: Хэзээ усалбал дээр вэ?"}
           maxLength={500}
-          disabled={loading}
+          disabled={loading || voiceBusy}
         />
-        <button type="submit" className="primary" disabled={loading || !input.trim()}>Илгээх</button>
+        <button type="button" className={"chat-mic" + (recording ? " recording" : "")}
+          aria-label={micLabel} aria-pressed={recording}
+          title={!online ? "Дуугаар асуухад интернэт хэрэгтэй" : !voice.canRecord ? "Энэ төхөөрөмж микрофон дэмжихгүй байна" : micLabel}
+          disabled={!online || !voice.canRecord || loading || ["playing", "generating"].includes(voice.mode)}
+          onClick={() => processing ? voice.stop() : voice.record()}>
+          <span aria-hidden="true">{recording ? "■" : awaitingMic || voice.mode === "transcribing" ? "×" : "🎙"}</span>
+        </button>
+        <button type="submit" className="primary" disabled={loading || voiceBusy || !input.trim()}>Илгээх</button>
       </form>
+      {voiceBusy && <p className="chat-voice-privacy">Дууг бичвэр болгохын тулд Gemini-д дамжуулна.</p>}
     </div>
   );
 }

@@ -272,3 +272,28 @@ python scripts/export_ui_metrics.py --check
 ```
 
 `reports/metrics.md` болон `frontend/lib/modelEvaluation.json`-г хамтад нь commit/push хийнэ. Скрипт нь тайланг л хөрвүүлнэ, загварыг дахин сургахгүй.
+
+## Дуут AI туслах
+Чатын микрофоноор 20 секунд хүртэл асуулт бичнэ. Gemini дууг бичвэр болгоно.
+Танигдсан бичвэрийг шалгаж/засаад **Илгээх** дарахад одоо байгаа гангийн мэдээлэлд
+суурилсан чат хэвээр ажиллана. Ботын хариултын **Хариултыг сонсох** товч нь
+Gemini TTS-ээр тухайн бичвэрийг уншина; автоматаар дуугарахгүй. Урт хариултыг
+хэсэгчлэн уншина. HTTPS (эсвэл localhost), интернэт, микрофоны зөвшөөрөл шаардлагатай.
+Дууны хүсэлтийг PWA cache эсвэл өгөгдлийн санд хадгалахгүй; дуу ба унших бичвэр
+Gemini API-д дамжина (Google-ийн [өгөгдөл ашиглалтын нөхцөл](https://ai.google.dev/gemini-api/terms) үйлчилнэ).
+
+- Backend-д өмнөх `GEMINI_API_KEY`-г ашиглана. STT нь `GEMINI_MODEL`-ыг ашиглах ба
+  шаардлагатай бол `GEMINI_VOICE_STT_MODEL`-оор тусад нь сонгоно.
+- TTS-ийн анхдагч загвар `gemini-3.8-flash-lite-tts`; шаардлагатай бол
+  `GEMINI_VOICE_TTS_MODEL`-оор тохируулна (Gemini 3.8 TTS Interactions API-н загвар).
+- Vercel-ийн frontend Preview нь хуучин production backend руу холбогддог бол
+  frontend-ийн тухайн branch-ийн Preview environment-д `NEXT_PUBLIC_VOICE_API_URL` =
+  шинэ backend Preview-ийн хаягийг тохируулан redeploy хийнэ. Backend Preview нь
+  browser-ээс хандах боломжтой, Gemini түлхүүртэй, зохих CORS тохиргоотой байх ёстой.
+- Дууны endpoint-д төлбөрийн квот/нийт хэрэглээг Vercel WAF эсвэл API gateway-д
+  хязгаарлахыг зөвлөж байна. Код нь хүсэлтийн хэмжээ, хугацаа, нэг instance-ийн
+  зэрэгцээ хүсэлтийг хязгаарладаг; бүх instance-ийн нэгдсэн rate limit биш.
+  Шаардлагатай бол backend-д `GEMINI_VOICE_ENABLED=0` тохируулж идэвхгүй болгоно.
+- Локал тест: `python -m unittest discover -s tests -p 'test_voice.py'`,
+  `cd frontend && npm test && npm run build`. Бодит API-н Монгол хэлний чанар,
+  квот, model access-г Vercel Preview дээр өөрийн түлхүүрээр шалгана.

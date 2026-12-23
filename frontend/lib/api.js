@@ -3,6 +3,8 @@ import { reportNet, isNetworkError } from "./useNetStatus";
 // backend (http://127.0.0.1:8000) руу дамжуулна, CORS асуудалгүй. Vercel дээр backend-ийн бүтэн хаяг өгнө.
 const RAW_API = process.env.NEXT_PUBLIC_API_URL || "";
 const BASE = (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(RAW_API) ? "" : RAW_API).replace(/\/$/, "");
+// Preview deployments can use their matching backend without changing ordinary API traffic.
+const VOICE_BASE = (process.env.NEXT_PUBLIC_VOICE_API_URL || BASE).replace(/\/$/, "");
 const CACHE = new Map();
 const MAX_CACHE = 80;
 
@@ -14,10 +16,10 @@ function cacheSet(key, val) {
   CACHE.set(key, val);
 }
 
-async function request(path, options) {
+async function request(path, options, binary = false, base = BASE) {
   let res;
   try {
-    res = await fetch(BASE + path, options);
+    res = await fetch(base + path, options);
   } catch (e) {
     if (e?.name !== "AbortError" && isNetworkError(e)) {
       reportNet(false);
@@ -36,7 +38,7 @@ async function request(path, options) {
     } catch {}
     throw new Error(msg);
   }
-  return res.json();
+  return binary ? res.arrayBuffer() : res.json();
 }
 
 async function cachedGet(path, signal) {
@@ -57,6 +59,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
+  transcribe: (wav, signal) => request("/api/voice/transcribe", {
+    method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav, signal, cache: "no-store",
+  }, false, VOICE_BASE),
+  speak: (text, signal) => request("/api/voice/speak", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal, cache: "no-store",
+  }, true, VOICE_BASE),
   pushKey: () => request("/api/push/key"),
   pushSubscribe: (body) =>
     request("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
