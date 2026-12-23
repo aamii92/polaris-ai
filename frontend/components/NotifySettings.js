@@ -42,6 +42,7 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
   const [weather, setWeather] = useState(true);
   const [sub, setSub] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [msg, setMsg] = useState(null); // { ok, text }
 
   const options = useMemo(
@@ -64,12 +65,13 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
         setWeather(p.weather !== false);
       }
     } catch {}
-    if (sup !== "ok") return;
+    if (sup !== "ok") { setChecking(false); return; }
     navigator.serviceWorker
       .register("/sw.js")
       .then((reg) => reg.pushManager.getSubscription())
       .then((s) => setSub(s))
-      .catch(() => {});
+      .catch(() => setMsg({ok:false, text:"Бүртгэлийг шалгаж чадсангүй. Дахин оролдоорой."}))
+      .finally(() => setChecking(false));
   }, []);
 
   useEffect(() => { if (!soumId && defaultSoumId) setSoumId(defaultSoumId); }, [defaultSoumId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -140,6 +142,7 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
     savePrefs(prefs);
     if (!sub) return;
     if (!prefs.drought && !prefs.weather) { await disable(); return; }
+    setBusy(true); setMsg(null);
     try {
       await sendToServer(sub, prefs);
       if (next.soum_id) {
@@ -149,6 +152,8 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
       setMsg({ ok: true, text: "Хадгаллаа ✓" });
     } catch (e) {
       setMsg({ ok: false, text: "Хадгалж чадсангүй: " + (e?.message || e) });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -168,14 +173,24 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
 
   return (
     <div className="ntf">
+      <div className="ntf-status" data-active={!!sub} role="status">
+        <span className="status-dot" />
+        <div><b>{checking ? "Төлөв шалгаж байна…" : sub ? "Мэдэгдэл идэвхтэй" : "Мэдэгдэл идэвхгүй"}</b>
+          <small>Энэ хөтөч, төхөөрөмжийн бүртгэл</small></div>
+      </div>
+      <div className="ntf-field">
       <label className="ntf-label" htmlFor="ntf-soum">Миний нутаг</label>
-      <select id="ntf-soum" className="ntf-select" value={soumId} onChange={(e) => update({ soum_id: e.target.value })}>
-        <option value="" disabled>Сумаа сонгоно уу</option>
+      <select id="ntf-soum" className="ntf-select" value={soumId} disabled={busy || checking || !options.length} onChange={(e) => update({ soum_id: e.target.value })}>
+        <option value="" disabled>{options.length ? "Сумаа сонгоно уу" : "Нутгийн мэдээлэл ачаалж байна…"}</option>
+        {soumId && !options.some((o) => o.id === soumId) && <option value={soumId}>Хадгалсан нутаг ({soumId})</option>}
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
-
-      <Check checked={drought} onChange={(v) => update({ drought: v })} title="Гангийн сэрэмжлүүлэг" desc="Гангийн эрсдэл нэмэгдэх үед" />
-      <Check checked={weather} onChange={(v) => update({ weather: v })} title="Цаг агаарын сэрэмжлүүлэг" desc="Хүчтэй салхи, цас, хүйтрэл" />
+      </div>
+      <div className="ntf-types">
+        <div className="ntf-label">Мэдэгдлийн төрөл</div>
+      <Check disabled={busy || checking} checked={drought} onChange={(v) => update({ drought: v })} title="Гангийн сэрэмжлүүлэг" desc="Гангийн эрсдэл нэмэгдэх үед" />
+      <Check disabled={busy || checking} checked={weather} onChange={(v) => update({ weather: v })} title="Цаг агаарын сэрэмжлүүлэг" desc="Хүчтэй салхи, цас, хүйтрэл" />
+      </div>
 
       {support === "inapp" || support === "inapp-ios" ? (
         <div className="ntf-hint">
@@ -196,16 +211,16 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
       ) : support === "unsupported" ? (
         <div className="ntf-hint">Энэ хөтөч мэдэгдэл дэмжихгүй байна. Chrome эсвэл Safari (iOS 16.4+) ашиглана уу.</div>
       ) : sub ? (
-        <button type="button" className="ntf-btn on" onClick={disable} disabled={busy}>
-          {busy ? "…" : <>✓ Мэдэгдэл асаалттай <span>· Унтраах</span></>}
+        <button type="button" className="ntf-btn on" onClick={disable} disabled={busy || checking}>
+          {busy ? "Түр хүлээнэ үү…" : "Мэдэгдэл унтраах"}
         </button>
       ) : (
-        <button type="button" className="ntf-btn" onClick={enable} disabled={busy || support === "unknown"}>
-          {busy ? "Асааж байна…" : "🔔 Утсандаа мэдэгдэл авах"}
+        <button type="button" className="ntf-btn" onClick={enable} disabled={busy || checking || support !== "ok" || !soumId || !options.some((o) => o.id === soumId) || (!drought && !weather)}>
+          {busy ? "Асааж байна…" : "Мэдэгдэл асаах"}
         </button>
       )}
 
-      {msg && <div className={"ntf-msg" + (msg.ok ? " ok" : " err")}>{msg.text}</div>}
+      {msg && <div role={msg.ok ? "status" : "alert"} className={"ntf-msg" + (msg.ok ? " ok" : " err")}>{msg.text}</div>}
       <p className="ntf-note">Өдөрт 2 удаа (07:00, 19:00) шалгаж, шинэ сэрэмжлүүлэг гарвал л мэдэгдэнэ. Таамаг тул баталгаагүй, албан мэдээг ЦУОШГ-аас тодруулна уу.</p>
     </div>
   );

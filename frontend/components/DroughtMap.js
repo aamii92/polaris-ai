@@ -25,7 +25,7 @@ function MapController({ focusTarget }) {
 
   useEffect(() => {
     if (!initialized.current) {
-      safe(map, () => map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10] }));
+      safe(map, () => map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10], animate: false }));
       initialized.current = true;
     }
     // Утсан дээр газрын зургийн хэмжээ ачааллын дараа өөрчлөгддөг — хэрэглэгч хөдөлгөөгүй бол Монголд дахин тааруулна
@@ -35,24 +35,24 @@ function MapController({ focusTarget }) {
     if (typeof ResizeObserver !== "undefined") {
       ro = new ResizeObserver(() => {
         safe(map, () => {
-          map.invalidateSize();
-          if (!userMoved.current) map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10] });
+          map.invalidateSize({ animate: false, pan: false });
+          if (!userMoved.current) map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10], animate: false });
         });
       });
       ro.observe(map.getContainer());
     }
-    return () => { map.off("dragstart", onDrag); if (ro) ro.disconnect(); };
+    return () => { map.off("dragstart", onDrag); if (ro) ro.disconnect(); safe(map, () => map.stop()); };
   }, [map]);
 
   useEffect(() => {
     if (!focusTarget) return;
     userMoved.current = focusTarget.type !== "reset";
     if (focusTarget.type === "reset") {
-      safe(map, () => map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10], animate: true }));
+      safe(map, () => map.fitBounds(MONGOLIA_BOUNDS, { padding: [10, 10], animate: false }));
     } else if (focusTarget.type === "soum" && focusTarget.lat != null && focusTarget.lon != null) {
-      safe(map, () => map.flyTo([focusTarget.lat, focusTarget.lon], Math.max(map.getZoom(), 7.5), { duration: 0.6 }));
+      safe(map, () => map.setView([focusTarget.lat, focusTarget.lon], Math.max(map.getZoom(), 7.5), { animate: false }));
     } else if (focusTarget.type === "aimag" && focusTarget.bounds) {
-      safe(map, () => map.fitBounds(focusTarget.bounds, { padding: [36, 36], maxZoom: 7.5, animate: true }));
+      safe(map, () => map.fitBounds(focusTarget.bounds, { padding: [36, 36], maxZoom: 7.5, animate: false }));
     }
   }, [map, focusTarget]);
 

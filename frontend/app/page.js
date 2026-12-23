@@ -2,11 +2,12 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { CLASSES, NO_DATA, classInfo, distanceKm, fmtDate, fmtPeriod, normalizeSearch, regionLabel, regionShort, unitWord, seasonOfMonth, SEASONS } from "../lib/format";
+import { CLASSES, NO_DATA, classInfo, distanceKm, fmtPeriod, normalizeSearch, regionShort, unitWord } from "../lib/format";
 import SoumPanel from "../components/SoumPanel";
 import FloatingChat from "../components/FloatingChat";
 import SeasonBanner from "../components/SeasonBanner";
 import HowTo from "../components/HowTo";
+import NotificationDialog from "../components/NotificationDialog";
 
 const DroughtMap = dynamic(() => import("../components/DroughtMap"), {
   ssr: false,
@@ -25,18 +26,19 @@ function parseDateParts(iso) {
 export default function Home() {
   const [activeTab, setActiveTab] = useState("map"); // map | overview | guide
   const [chatOpen, setChatOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const [periods, setPeriods] = useState([]);
   const [idx, setIdx] = useState(-1);
   const [view, setView] = useState("forecast");
   const [role, setRole] = useState("herder");
-  const [mapData, setMapData] = useState(null);
+  const [mapResult, setMapResult] = useState(null);
   // "Миний нутаг" — хэрэглэгчийн хөтөч дээр хадгалагдана (бүртгэл шаардахгүй)
   const [home, setHome] = useState(null); // { soum_id, soum_name, aimag_name }
   const homeApplied = useRef(false);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedAimag, setSelectedAimag] = useState(null);
-  const [detail, setDetail] = useState(null);
+  const [detailResult, setDetailResult] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [radiusKm, setRadiusKm] = useState(200);
   const [error, setError] = useState(null);
@@ -60,6 +62,11 @@ export default function Home() {
   }, [activeTab]);
 
   const period = periods[idx];
+  const periodKey = period ? `${period.year}-${period.doy}` : null;
+  const mapData = mapResult?.key === periodKey ? mapResult.rows : null;
+  const detailKey = periodKey && selectedId ? `${periodKey}-${selectedId}` : null;
+  const detail = detailResult?.key === detailKey ? detailResult.data : null;
+  const recommendationsLoading = !!detail && detailResult.radiusKm !== radiusKm;
 
   useEffect(() => {
     try {
@@ -101,7 +108,7 @@ export default function Home() {
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       api.map(period.year, period.doy, ctrl.signal)
-        .then((d) => setMapData(d.soums))
+        .then((d) => { if (!ctrl.signal.aborted) setMapResult({ key: periodKey, rows: d.soums }); })
         .catch((e) => {
           if (e.name !== "AbortError") setError(e.message);
         });
@@ -111,14 +118,14 @@ export default function Home() {
 
   // Сонгосон сумын дэлгэрэнгүй татах (debounce + AbortController + client cache)
   useEffect(() => {
-    if (!period || !selectedId) { setDetail(null); return; }
+    if (!detailKey) { setDetailResult(null); setDetailLoading(false); return; }
     const ctrl = new AbortController();
     setDetailLoading(true);
     const t = setTimeout(() => {
       api.soum(selectedId, period.year, period.doy, radiusKm, ctrl.signal)
-        .then(setDetail)
+        .then((data) => { if (!ctrl.signal.aborted) setDetailResult({ key: detailKey, radiusKm, data }); })
         .catch((e) => {
-          if (e.name !== "AbortError") { setDetail(null); setError(e.message); }
+          if (e.name !== "AbortError") { setDetailResult(null); setError(e.message); }
         })
         .finally(() => {
           if (!ctrl.signal.aborted) setDetailLoading(false);
@@ -254,6 +261,7 @@ export default function Home() {
 
   function selectAimagAndFocus(aimagObj) {
     setSelectedAimag(aimagObj.name);
+    setSelectedId(null);
     setActiveTab("map");
     setSearchOpen(false);
     setSearchQuery(aimagObj.name);
@@ -303,65 +311,76 @@ export default function Home() {
   }
 
   function resetMapView() {
+    setSelectedId(null);
     setSelectedAimag(null);
+    setSearchOpen(false);
     setSearchQuery("");
     setFocusTarget({ type: "reset", ts: Date.now() });
   }
 
   const targetDate = mapData?.[0]?.target_date;
+  const classified = counts[0] + counts[1] + counts[2];
 
   return (
     <main className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo">✦</span>
+          <span className="logo" aria-hidden="true">✦</span>
           <div>
             <h1>Polaris AI</h1>
-            <p>Ган гачгийн эрт сэрэмжлүүлэг · 339 сум, дүүрэг</p>
+            <p>Гангийн эрт сэрэмжлүүлэг</p>
           </div>
         </div>
 
         <nav className="nav-menu" aria-label="Үндсэн цэс">
-          <button className={activeTab === "map" ? "on" : ""} onClick={() => setActiveTab("map")}>
-            🗺 Газрын зураг
+          <button className={activeTab === "map" ? "on" : ""} aria-current={activeTab === "map" ? "page" : undefined} onClick={() => setActiveTab("map")}>
+            Газрын зураг
           </button>
-          <button className={activeTab === "overview" ? "on" : ""} onClick={() => setActiveTab("overview")}>
-            📊 Аймгийн тойм
+          <button className={activeTab === "overview" ? "on" : ""} aria-current={activeTab === "overview" ? "page" : undefined} onClick={() => setActiveTab("overview")}>
+            Аймгийн тойм
           </button>
-          <button className={activeTab === "guide" ? "on" : ""} onClick={() => setActiveTab("guide")}>
-            📖 Аргачлал
+          <button className={activeTab === "guide" ? "on" : ""} aria-current={activeTab === "guide" ? "page" : undefined} onClick={() => setActiveTab("guide")}>
+            Аргачлал
           </button>
-          <button className={chatOpen ? "on" : ""} onClick={() => setChatOpen((o) => !o)}>
-            💬 AI Туслах
+          <button className={chatOpen ? "on" : ""} aria-expanded={chatOpen} onClick={() => setChatOpen((o) => !o)}>
+            AI туслах
           </button>
         </nav>
 
-        <div className="toggles">
-          <div className="seg" role="tablist" aria-label="Хэрэглэгч">
-            <button className={role === "herder" ? "on" : ""} onClick={() => setRole("herder")}>🐑 Малчин</button>
-            <button className={role === "farmer" ? "on" : ""} onClick={() => setRole("farmer")}>🌾 Тариаланч</button>
-          </div>
-          <div className="seg" role="tablist" aria-label="Харагдац">
-            <button className={view === "now" ? "on" : ""} onClick={() => setView("now")} title="Сонгосон өдрийн хиймэл дагуулын ажиглалт"><span className="lbl-long">Тухайн үеийн байдал</span><span className="lbl-short">Ажиглалт</span></button>
-            <button className={view === "forecast" ? "on" : ""} onClick={() => setView("forecast")} title="Машин сургалтын загварын ~1 сарын дараах таамаг"><span className="lbl-long">1 сарын дараах таамаг</span><span className="lbl-short">1 сарын таамаг</span></button>
-          </div>
-        </div>
+        <button className="notify-trigger" type="button" onClick={() => setNotificationsOpen(true)} aria-haspopup="dialog">
+          <span className="bell-icon" aria-hidden="true" /> Мэдэгдэл
+        </button>
       </header>
 
+      <section className="dashboard-heading">
+        <div>
+          <h2>{activeTab === "map" ? "Гангийн эрсдэлийн зураглал" : activeTab === "overview" ? "Аймгуудын эрсдэлийн тойм" : "Аргачлал"}</h2>
+          {activeTab !== "guide" && <p>Сум, дүүргийн түвшинд ажиглалт болон 1 сарын таамгийг харна.</p>}
+        </div>
+        <div className="role-control">
+          <span>Хэрэглэгчийн горим</span>
+          <div className="seg" role="group" aria-label="Хэрэглэгчийн горим">
+            <button aria-pressed={role === "herder"} className={role === "herder" ? "on" : ""} onClick={() => setRole("herder")}>Малчин</button>
+            <button aria-pressed={role === "farmer"} className={role === "farmer" ? "on" : ""} onClick={() => setRole("farmer")}>Тариаланч</button>
+          </div>
+        </div>
+      </section>
+
+      {activeTab === "map" && (
       <section className="searchbar">
       <div className="search-box" ref={searchRef}>
-        <span className="search-ico" aria-hidden="true">🔍</span>
+        <span className="search-ico" aria-hidden="true" />
         <input
           type="text"
           value={searchQuery}
           onFocus={() => setSearchOpen(true)}
           onKeyDown={onSearchKeyDown}
           onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
-          placeholder="Нутаг, сумаа хайх — ж: Архангай, Тариат, Tariat…"
+          placeholder="Аймаг, сумын нэрээр хайх…"
           aria-label="Аймаг, хот, сум, дүүрэг хайх"
         />
         {(searchQuery || selectedAimag) && (
-          <button type="button" className="search-clear" onClick={resetMapView} title="Цэвэрлэх">✕</button>
+          <button type="button" className="search-clear" onClick={resetMapView} aria-label="Хайлтыг цэвэрлэх" title="Цэвэрлэх">✕</button>
         )}
         {searchOpen && searchQuery.trim() && (
           <div className="search-drop">
@@ -403,23 +422,30 @@ export default function Home() {
           </div>
         )}
       </div>
-        <button type="button" className="locate-btn" onClick={locateMe} disabled={locating || !mapData} title="Миний байршилд хамгийн ойр сумыг олох">
+        <button type="button" className="locate-btn" onClick={locateMe} disabled={locating || !mapData} aria-label="Миний байршил" title="Миний байршилд хамгийн ойр сумыг олох">
           {locating ? "…" : <>📍<span className="lbl-long"> Миний байршил</span></>}
         </button>
       </section>
-
-      <HowTo role={role} />
-
-      <SeasonBanner role={role} period={period} />
+      )}
 
       {error && (
-        <div className="error" onClick={() => setError(null)}>
-          {error} <span className="muted">(хаах)</span>
+        <div className="error" role="alert">
+          {error} <button type="button" onClick={() => setError(null)} aria-label="Алдааг хаах">Хаах</button>
         </div>
       )}
 
       {activeTab !== "guide" && (
         <section className="timeline">
+          <div className="timeline-head">
+            <div className="seg view-toggle" role="group" aria-label="Харагдац">
+              <button aria-pressed={view === "now"} className={view === "now" ? "on" : ""} onClick={() => setView("now")}>Ажиглалт</button>
+              <button aria-pressed={view === "forecast"} className={view === "forecast" ? "on" : ""} onClick={() => setView("forecast")}>1 сарын таамаг</button>
+            </div>
+            <div className="timeline-dates">
+              <span>Ажиглалт <b>{period?.date || "—"}</b></span>
+              {view === "forecast" && <span> → Таамаг <b>{targetDate || "—"}</b></span>}
+            </div>
+          </div>
           <div className="date-filters" aria-label="Он сар өдрийн шүүлтүүр">
             <select
               aria-label="Он сонгох"
@@ -454,7 +480,7 @@ export default function Home() {
             <div className="step-btns">
               <button
                 type="button"
-                title="Өмнөх үе"
+                aria-label="Өмнөх үе" title="Өмнөх үе"
                 disabled={idx <= 0}
                 onClick={() => setIdx((i) => Math.max(0, i - 1))}
               >
@@ -462,7 +488,7 @@ export default function Home() {
               </button>
               <button
                 type="button"
-                title="Дараах үе"
+                aria-label="Дараах үе" title="Дараах үе"
                 disabled={idx < 0 || idx >= periods.length - 1}
                 onClick={() => setIdx((i) => Math.min(periods.length - 1, i + 1))}
               >
@@ -483,16 +509,24 @@ export default function Home() {
             />
           </div>
 
-          <div className="timeline-meta">
-            <b>{fmtPeriod(period)}</b>
-            {currentParts.m ? (
-              <span className="season-chip">
-                {SEASONS[seasonOfMonth(currentParts.m)].icon} {SEASONS[seasonOfMonth(currentParts.m)].name}
-              </span>
-            ) : null}
-            {view === "forecast" && targetDate && (
-              <span className="muted"> → таамаг: {fmtDate(targetDate)}</span>
-            )}
+          <div className="timeline-meta" role="status">
+            {mapData ? `${mapData.length} сум, дүүрэг` : error ? "Мэдээлэл авах боломжгүй" : "Мэдээлэл ачаалж байна…"}
+          </div>
+        </section>
+      )}
+
+      {activeTab !== "guide" && <SeasonBanner role={role} period={period} />}
+      {activeTab !== "guide" && (
+        <section className="risk-grid" aria-label="Сум, дүүргийн эрсдэлийн ангилал">
+          {[0, 1, 2].map((k) => (
+            <div key={k} className="risk-card" data-risk={k}>
+              <span className="risk-mark" style={{ background: CLASSES[k].color }} />
+              <div><div className="risk-label">{CLASSES[k].name}</div><strong>{mapData ? counts[k] : "—"}</strong><span className="risk-unit"> сум, дүүрэг</span></div>
+            </div>
+          ))}
+          <div className="risk-card" data-risk="unknown">
+            <span className="risk-mark" style={{ background: NO_DATA.color }} />
+            <div><div className="risk-label">Мэдээлэл хангалтгүй</div><strong>{mapData ? mapData.length - classified : "—"}</strong><span className="risk-unit"> сум, дүүрэг</span></div>
           </div>
         </section>
       )}
@@ -500,6 +534,10 @@ export default function Home() {
       {activeTab === "map" && (
         <section className="content">
           <div className="map-wrap">
+            <div className="map-topline">
+            <div className="map-heading">
+              <div><h3>Монгол орны газрын зураг</h3><span className="muted small">{view === "forecast" ? "Таамагласан эрсдэл" : "Ажигласан эрсдэл"}</span></div>
+            </div>
             <div className="map-toolbar">
               <div className="map-actions">
                 {home && selectedId !== home.soum_id && (
@@ -510,10 +548,10 @@ export default function Home() {
                 <button
                   type="button"
                   className={"map-chip" + (showAimagLabels ? " on" : "")}
-                  onClick={() => setShowAimagLabels((v) => !v)}
+                  aria-pressed={showAimagLabels} onClick={() => setShowAimagLabels((v) => !v)}
                   title="Аймгийн нэрийг газрын зураг дээр харуулах/нуух"
                 >
-                  🏷 Аймгийн нэр
+                  Аймгийн нэр
                 </button>
                 {(selectedAimag || selectedId) && (
                   <button type="button" className="map-chip" onClick={resetMapView} title="Бүх Монголыг харах">
@@ -523,19 +561,23 @@ export default function Home() {
               </div>
             </div>
 
+            </div>
+            <div className="map-stage" aria-busy={!mapData}>
             <DroughtMap
               soums={mapData}
               view={view}
               selectedId={selectedId}
               selectedAimag={selectedAimag}
-              onSelect={setSelectedId}
-              recommendations={role === "herder" ? detail?.recommendations : null}
+              onSelect={(id) => { setSelectedId(id); setSelectedAimag(null); }}
+              recommendations={role === "herder" && !recommendationsLoading ? detail?.recommendations : null}
               showAimagLabels={showAimagLabels}
               focusTarget={focusTarget}
             />
-            <div className="legend">
+            {!mapData && <div className="map-status" role="status">{error ? "Мэдээлэл ачаалж чадсангүй" : "Сонгосон үеийн мэдээлэл ачаалж байна…"}</div>}
+            </div>
+            <div className="legend" aria-label="Газрын зургийн өнгөний тайлбар">
               {Object.entries(CLASSES).map(([k, c]) => (
-                <div key={k}><i style={{ background: c.color }} />{c.name}<span className="lg-desc">{c.desc}</span> <b>{counts[k]}</b></div>
+                <div key={k}><i style={{ background: c.color }} />{c.name}</div>
               ))}
               <div><i style={{ background: NO_DATA.color }} />{NO_DATA.name}</div>
             </div>
@@ -545,11 +587,11 @@ export default function Home() {
               detail={detail}
               homeId={home?.soum_id}
               onToggleHome={toggleHome}
-              onSetHome={setHomeTo}
-              soums={mapData}
-              loading={detailLoading}
+              onOpenNotifications={() => setNotificationsOpen(true)}
+              loading={!!selectedId && (!detail && (detailLoading || !error))}
               role={role}
               radiusKm={radiusKm}
+              recommendationsLoading={recommendationsLoading}
               setRadiusKm={setRadiusKm}
               onSelect={selectSoumAndFocus}
             />
@@ -567,9 +609,9 @@ export default function Home() {
               </p>
             </div>
             <div className="overview-pills">
-              <span className="pill severe">Хүнд ган: <b>{counts[2]}</b></span>
-              <span className="pill moderate">Дунд ган: <b>{counts[1]}</b></span>
-              <span className="pill normal">Хэвийн: <b>{counts[0]}</b></span>
+              <span className="pill severe">Хүнд ган: <b>{mapData ? counts[2] : "—"}</b></span>
+              <span className="pill moderate">Дунд ган: <b>{mapData ? counts[1] : "—"}</b></span>
+              <span className="pill normal">Хэвийн: <b>{mapData ? counts[0] : "—"}</b></span>
             </div>
           </div>
           <div className="table-wrap">
@@ -589,7 +631,7 @@ export default function Home() {
                 {aimagStats.map((a, i) => (
                   <tr key={a.name} onClick={() => selectAimagAndFocus(a)}>
                     <td className="muted">{i + 1}</td>
-                    <td><b>{regionShort(a.name)}</b>{a.name === "Улаанбаатар" ? <span className="muted small"> · дүүргүүд</span> : null}</td>
+                    <td><button type="button" className="region-link" onClick={(e) => { e.stopPropagation(); selectAimagAndFocus(a); }}>{regionShort(a.name)}</button>{a.name === "Улаанбаатар" ? <span className="muted small"> · дүүргүүд</span> : null}</td>
                     <td>{a.total}</td>
                     <td style={{ color: CLASSES[2].color, fontWeight: a.severe ? 700 : 400 }}>{a.severe}</td>
                     <td style={{ color: CLASSES[1].color, fontWeight: a.moderate ? 700 : 400 }}>{a.moderate}</td>
@@ -660,6 +702,9 @@ export default function Home() {
         </button>
       )}
 
+      {activeTab === "map" && <HowTo role={role} />}
+      <NotificationDialog open={notificationsOpen} onClose={() => setNotificationsOpen(false)}
+        soums={mapData} defaultSoumId={home?.soum_id || selectedId} role={role} onPickHome={setHomeTo} />
       <FloatingChat period={period} role={role} radiusKm={radiusKm} open={chatOpen} setOpen={setChatOpen} />
 
       <footer className="foot">
