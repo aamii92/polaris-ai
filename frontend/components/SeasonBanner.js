@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { SEASONS, fmtPeriod, seasonOfMonth } from "../lib/format";
 
 /**
@@ -7,14 +7,12 @@ import { SEASONS, fmtPeriod, seasonOfMonth } from "../lib/format";
  * Өвөл бол "бороо" биш "цас" гэж харуулна.
  */
 export default function SeasonBanner({ role, period }) {
-  const [open, setOpen] = useState(true);
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 640) setOpen(false);   // утсанд зай хэмнэнэ
-  }, []);
+  const [open, setOpen] = useState(false);
   const now = new Date();
-  const key = seasonOfMonth(now.getMonth() + 1);
+  const month = Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Asia/Ulaanbaatar" }).format(now));
+  const key = seasonOfMonth(month);
   const s = SEASONS[key];
-  const growing = now.getMonth() + 1 >= 5 && now.getMonth() + 1 <= 9;
+  const growing = month >= 5 && month <= 9;
 
   const periodMonth = period?.date ? Number(period.date.split("-")[1]) : null;
   const pSeason = periodMonth ? SEASONS[seasonOfMonth(periodMonth)] : null;
@@ -29,21 +27,16 @@ export default function SeasonBanner({ role, period }) {
         <span className="season-precip">Хур тунадас: <b>{s.precip}</b></span>
         <span className="season-toggle">{open ? "Нуух ▴" : "Харах ▾"}</span>
       </button>
+      {!growing && (
+        <div className="season-note" role="note">
+          Ургалтын улирал (5–9-р сар) биш тул гангийн таамаг шинэчлэгдэхгүй.
+          {period && <> Зураг дээр <b>{fmtPeriod(period)}</b>{pSeason ? ` (${pSeason.name})` : ""}-ийн мэдээлэл байна.</>}
+        </div>
+      )}
       {open && (
         <div className="season-body">
-          <ul>
-            {s[role].map((t) => <li key={t}>{t}</li>)}
-          </ul>
-          <div className="season-note">
-            {growing ? (
-              <>🟢 Ургалтын улирал (5–9-р сар) — ган гачгийн таамаг идэвхтэй.</>
-            ) : (
-              <>
-                ℹ️ Одоо ургалтын улирал (5–9-р сар) биш тул ган гачгийн таамаг шинэчлэгдэхгүй.
-                Газрын зураг дээрх мэдээлэл <b>{fmtPeriod(period)}</b>{pSeason ? ` (${pSeason.name})` : ""}-ийн үеийнх.
-              </>
-            )}
-          </div>
+          <ul>{s[role].map((t) => <li key={t}>{t}</li>)}</ul>
+          {growing && <div className="season-note">Ургалтын улирал (5–9-р сар) идэвхтэй.</div>}
         </div>
       )}
     </section>

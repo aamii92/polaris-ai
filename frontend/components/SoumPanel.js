@@ -3,7 +3,6 @@ import { classInfo, fmtDate, pct, regionLabel, regionShort, isCapital } from "..
 import VciChart from "./VciChart";
 import ChatBox from "./ChatBox";
 import WeatherCard from "./WeatherCard";
-import NotifySettings from "./NotifySettings";
 
 function Badge({ cls, big }) {
   const c = classInfo(cls);
@@ -46,27 +45,30 @@ function Verdict({ s, role }) {
   const v = VERDICT[role]?.[s.pred_class];
   if (!v) return null;
   const c = classInfo(s.pred_class);
-  const sev = Math.round((s.p_severe ?? 0) * 100);
+  const sev = s.p_severe == null ? "—" : pct(s.p_severe * 100);
+  const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Ulaanbaatar", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+  const historical = s.target_date && s.target_date < today;
   return (
     <div className="verdict" style={{ background: c.soft, borderColor: c.color }}>
-      <div className="verdict-head" style={{ color: c.color }}><span aria-hidden="true">{v[0]}</span>{v[1]}</div>
+      <div className="verdict-head" style={{ color: c.color }}><span aria-hidden="true">{v[0]}</span>{historical ? `Түүхэн таамаг · ${c.name}` : v[1]}</div>
       <p>
-        {fmtDate(s.target_date)} гэхэд {s.soum_name} {isCapital(s.aimag_name) ? "дүүрэгт" : "суманд"} {v[2]}
+        {historical ? `${s.target_date}-нд ${c.name.toLowerCase()} байхаар таамагласан. Энэ нь өнөөгийн нөхцөл биш.` : `${s.target_date || fmtDate(s.target_date)} гэхэд ${s.soum_name} ${isCapital(s.aimag_name) ? "дүүрэгт" : "суманд"} ${v[2]}`}
       </p>
       <div className="verdict-meta" title={`${s.year} оны ${fmtDate(s.date)}-ний хиймэл дагуулын ажиглалтад суурилсан`}>
-        Хүнд гангийн магадлал {sev}%{s.low_reliability === 1 ? " · говь тул найдвар бага" : ""}
+        Хүнд гангийн магадлал {sev}{s.low_reliability === 1 ? " · говь тул найдвар бага" : ""}
       </div>
     </div>
   );
 }
 
-export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm, onSelect, homeId, onToggleHome, soums, onSetHome }) {
+export default function SoumPanel({ detail, loading, role, radiusKm, recommendationsLoading, setRadiusKm, onSelect, homeId, onToggleHome, onOpenNotifications }) {
   if (loading && !detail) return <div className="panel-empty">Ачаалж байна…</div>;
   if (!detail)
     return (
       <div className="panel-empty">
-        <h3>Нутгаа сонгоно уу</h3>
-        <p className="muted">Дээрх хайлтаар эсвэл газрын зураг дээрх сум, дүүрэг дээр дарж ган гачгийн эрсдэл, ирэх сарын таамаг, өнөөдрийн цаг агаар
+        <span className="empty-pin" aria-hidden="true">⌖</span>
+        <h3>Нутгийн мэдээлэл</h3>
+        <p className="muted">Дээрх хайлтаар эсвэл газрын зураг дээрх сум, дүүрэг дээр дарж ган гачгийн эрсдэл, сонгосон үеийн таамаг, өнөөдрийн цаг агаар
           {role === "herder" ? ", нүүж болох ойролцоох сумдыг" : ""} харна.</p>
         <p className="muted small">💡 «📍 Миний байршил» товчоор хамгийн ойр сумаа шууд олж болно.</p>
       </div>
@@ -103,16 +105,16 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
 
       <div className="cards">
         <div className="card">
-          <div className="card-label" title="Сонгосон өдрийн хиймэл дагуулын ажиглалт">Ажиглалт · {fmtDate(s.date)}</div>
+          <div className="card-label" title="Сонгосон өдрийн хиймэл дагуулын ажиглалт">Ажиглалт · {s.date || "—"}</div>
           <Badge cls={s.class_now} big />
           <div className="metric" title="VCI — 0 бол түүхэн хамгийн муу, 100 бол хамгийн сайн. 40-өөс доош бол ган."><span>Бэлчээрийн төлөв</span><b>{s.vci == null ? "—" : `${Math.round(s.vci)}/100`}</b></div>
           <div className="metric" title="Сүүлийн 30 хоногийн хур тунадас, олон жилийн дундажтай харьцуулахад"><span>Хур тунадас</span><b>{pct(s.p30_pct_of_normal)}</b></div>
         </div>
         <div className="card highlight">
-          <div className="card-label" title="Машин сургалтын загварын ~1 сарын дараах таамаг">Таамаг · {fmtDate(s.target_date)}</div>
+          <div className="card-label" title="Машин сургалтын загварын ~1 сарын дараах таамаг">Таамаг · {s.target_date || "—"}</div>
           <Badge cls={s.pred_class} big />
-          <div className="metric" title="Хүнд ган болох магадлал"><span>Хүнд ган</span><b>{pct((s.p_severe ?? 0) * 100)}</b></div>
-          <div className="metric" title="Дунд ган болох магадлал"><span>Дунд ган</span><b>{pct((s.p_moderate ?? 0) * 100)}</b></div>
+          <div className="metric" title="Хүнд ган болох магадлал"><span>Хүнд ган</span><b>{s.p_severe == null ? "—" : pct(s.p_severe * 100)}</b></div>
+          <div className="metric" title="Дунд ган болох магадлал"><span>Дунд ган</span><b>{s.p_moderate == null ? "—" : pct(s.p_moderate * 100)}</b></div>
         </div>
       </div>
 
@@ -120,9 +122,9 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
         <WeatherCard lat={s.center_lat} lon={s.center_lon} name={s.soum_name} hideTitle />
       </Section>
 
-      <Section title="🔔 Утсандаа мэдэгдэл авах">
-        <NotifySettings soums={soums} defaultSoumId={homeId || s.soum_id} role={role} onPickHome={onSetHome} />
-      </Section>
+      <button type="button" className="panel-notify" onClick={onOpenNotifications}>
+        <span className="bell-icon" aria-hidden="true" /> Мэдэгдлийн тохиргоо <span aria-hidden="true">›</span>
+      </button>
 
       <Section title={`📈 Бэлчээрийн төлөвийн явц · ${s.year}`}>
         <VciChart history={detail.history} currentDoy={s.doy} />
@@ -139,7 +141,9 @@ export default function SoumPanel({ detail, loading, role, radiusKm, setRadiusKm
             </label>
           }
         >
-          {recs.length === 0 ? (
+          {recommendationsLoading ? (
+            <p className="muted small" role="status">Ойролцоох нутгийг тооцоолж байна…</p>
+          ) : recs.length === 0 ? (
             <p className="muted small">{radiusKm} км дотор эрсдэл нь энээс бага сум, дүүрэг олдсонгүй.</p>
           ) : (
             <ol className="recs">

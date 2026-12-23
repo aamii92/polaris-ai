@@ -1,9 +1,9 @@
 :root {
-  --bg: #0b2a1a;
-  --ink: #14201a;
-  --muted: #5b6b61;
-  --line: #dde6df;
-  --card: rgba(255, 255, 255, 0.94);
+  --bg: #eaf4ec;
+  --ink: #20322a;
+  --muted: #5a6a61;
+  --line: #dce4de;
+  --card: #fff;
   --accent: #15803d;
   --radius: 14px;
 }
@@ -20,7 +20,7 @@ h1, h2, h3, h4 { margin: 0; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .brand { display: flex; gap: 12px; align-items: center; }
 .logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px;
-  background: linear-gradient(135deg, #1d4ed8, #0f766e); color: #fff; flex: none; }
+  background: #15803d; color: #fff; flex: none; }
 .brand h1 { font-size: 20px; letter-spacing: -0.01em; }
 .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .nav-menu { display: flex; gap: 6px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line);
@@ -209,7 +209,7 @@ h4 { font-size: 14px; margin-top: 4px; }
 
 /* ---------- Буланд хөвдөг чат ---------- */
 .fab { position: fixed; right: 22px; bottom: 22px; z-index: 1200; height: 56px; min-width: 56px; padding: 0 18px;
-  border-radius: 999px; border: 0; background: linear-gradient(135deg, #1d4ed8, #0f766e); color: #fff; font-size: 22px;
+  border-radius: 999px; border: 0; background: #15803d; color: #fff; font-size: 22px;
   box-shadow: 0 8px 24px rgba(29, 78, 216, .35); display: flex; align-items: center; gap: 8px; }
 .fab.on { padding: 0; width: 56px; justify-content: center; font-size: 18px; }
 .fab-label { font-size: 15px; font-weight: 600; }
@@ -218,7 +218,7 @@ h4 { font-size: 14px; margin-top: 4px; }
   height: 560px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; background: #fff;
   border-radius: 18px; box-shadow: 0 16px 48px rgba(15, 23, 42, .25); overflow: hidden; border: 1px solid #dbe2ff; }
 .fchat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 12px 14px;
-  background: linear-gradient(135deg, #1d4ed8, #0f766e); color: #fff; }
+  background: #15803d; color: #fff; }
 .fchat-head .small { opacity: .85; margin-top: 2px; }
 .fchat-x { border: 0; background: rgba(255,255,255,.18); color: #fff; width: 28px; height: 28px; border-radius: 8px; }
 .fchat .chat { flex: 1; border: 0; border-radius: 0; margin: 0; min-height: 0; }
@@ -230,80 +230,8 @@ h4 { font-size: 14px; margin-top: 4px; }
 }
 
 
-/* =====================================================================
-   ТЕМ: Зөөлөн ногоон бэлчээр — тайван, газрын зурагт саадгүй, зураггүй (0 KB)
-   Дэлгэцэд бэхлэгдсэн тусдаа давхарга: утсан дээр ч (iOS) зөв ажиллана
-   ===================================================================== */
-body { background: #dceee0; min-height: 100vh; position: relative; }
-body::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1440 320%22 preserveAspectRatio=%22none%22%3E %3Cpath d=%22M0 170 C 160 120 300 150 430 125 C 560 100 690 140 820 118 C 980 92 1120 135 1260 112 C 1350 98 1400 110 1440 104 L1440 320 L0 320 Z%22 fill=%22%23a8d5b0%22 fill-opacity=%22.55%22/%3E %3Cpath d=%22M0 215 C 180 180 340 205 520 185 C 700 165 860 200 1040 182 C 1200 166 1330 190 1440 176 L1440 320 L0 320 Z%22 fill=%22%238cc79a%22 fill-opacity=%22.7%22/%3E %3Cpath d=%22M0 262 C 220 236 420 258 640 244 C 860 230 1060 256 1260 242 C 1350 236 1400 240 1440 238 L1440 320 L0 320 Z%22 fill=%22%236fb383%22/%3E %3C/svg%3E") bottom center / 100% 30vh no-repeat,
-    radial-gradient(ellipse at 80% 6%, rgba(255, 255, 240, .8) 0%, rgba(255, 255, 240, 0) 40%),
-    linear-gradient(180deg, #eef7f0 0%, #ddeee1 45%, #c9e5cf 75%, #b5dbbd 100%);
-}
-
-/* Дээд хэсэг: шилэн (glass) самбар */
-.top { background: rgba(8, 40, 24, .55); border: 1px solid rgba(255,255,255,.16); border-radius: 18px;
-  padding: 12px 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-.brand h1 { color: #fff; font-size: 22px; }
-.brand p { color: rgba(255,255,255,.78); }
-.logo { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 14px rgba(34,197,94,.45); }
-.nav-menu { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); }
-.nav-menu button { color: rgba(255,255,255,.85); padding: 9px 14px; }
-.nav-menu button:hover { background: rgba(255,255,255,.14); color: #fff; }
-.nav-menu button.on { background: #fff; color: #14532d; }
-.seg { background: rgba(255,255,255,.9); }
-.seg button { padding: 9px 13px; }
-.seg button.on { color: #14532d; }
-
-/* Агуулгын карт бүр: цайвар, уншигдахуйц */
-.timeline, .panel, .page-card, .map-wrap { background: var(--card); border-color: rgba(255,255,255,.55);
-  box-shadow: 0 8px 28px rgba(0, 20, 10, .28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.card { background: #fff; }
-.card.highlight { border-color: #bbe5c8; background: #f2fbf5; }
-.foot { color: #fff; background: rgba(6, 40, 26, .55); border-radius: 12px; padding: 10px 14px;
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.error { box-shadow: 0 4px 14px rgba(0,0,0,.2); }
-
-/* Хайлтын самбар — хамгийн тод, хурдан олдох */
-.searchbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.searchbar .search-box { flex: 1 1 320px; width: auto; max-width: 640px; min-height: 52px; padding: 0 14px;
-  border-radius: 14px; border: 2px solid rgba(255,255,255,.7); background: #fff; box-shadow: 0 6px 22px rgba(0,20,10,.3); }
-.searchbar .search-box:focus-within { border-color: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.35), 0 6px 22px rgba(0,20,10,.3); }
-.searchbar .search-ico { font-size: 18px; opacity: .8; margin-right: 8px; }
-.searchbar .search-box input { font-size: 16px; padding: 14px 4px; }
-.searchbar .search-drop { z-index: 900; max-height: 380px; }
-.search-item { padding: 10px 10px; font-size: 15px; }
-.search-item:hover { background: #effaf2; }
-.locate-btn { min-height: 52px; border: 0; border-radius: 14px; padding: 0 20px; font-size: 15px; font-weight: 600; color: #fff;
-  background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 6px 20px rgba(21,128,61,.45); }
-.locate-btn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
-.locate-btn:disabled { opacity: .65; cursor: wait; }
-
-.map-toolbar { justify-content: flex-end; }
-.map-chip.on { background: #e8f7ee; border-color: #86d3a1; color: #14532d; }
-.map-chip:hover { border-color: #86d3a1; }
-
-/* Нүүдлийн санал: газрын зурагтай ижил цэнхэр дугаар */
-.recs li::before { background: #1d4ed8; }
-.recs li:hover { border-color: #b8c4f5; background: #f8f9ff; }
-
-/* Чат ба бусад хөх өнгийг ногоон болгох */
-.fab, .fchat-head { background: linear-gradient(135deg, #16a34a, #0f766e); }
-.fab { box-shadow: 0 8px 24px rgba(21,128,61,.45); }
-.chat { border-color: #bfe3cb; background: #f6fbf7; }
-.chat-head { border-bottom-color: #d8eddf; }
-.chat-input { border-top-color: #d8eddf; }
-.chip { border-color: #bfe3cb; }
-.chip:hover { background: #ecf8f0; }
-.chat-input input:focus { outline-color: #bfe3cb; }
-.advice-box { border-color: #bfe3cb; background: #f6fbf7; }
-.date-filters select:focus { outline-color: #bfe3cb; }
-.table-wrap .overview-table tbody tr:hover { background: #f3fbf6; }
-
 /* Цаг агаарын карт */
-.weather { border: 1px solid #cfe8d8; background: linear-gradient(180deg, #f3fbf6, #ffffff); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.weather { border: 1px solid #cfe8d8; background: #f7faf7; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .weather.skeleton, .weather-err { color: var(--muted); font-size: 14px; }
 .weather-err { background: #fff8eb; border-color: #f3d79b; color: #8a5a00; }
 .weather-title { font-weight: 700; font-size: 15px; }

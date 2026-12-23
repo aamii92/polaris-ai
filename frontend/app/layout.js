@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./dashboard.css";
 
 export const metadata = {
   title: "Polaris AI — Ган гачгийн эрт сэрэмжлүүлэг",
@@ -8,7 +9,7 @@ export const metadata = {
   appleWebApp: { capable: true, title: "Polaris AI", statusBarStyle: "default" },
 };
 
-export const viewport = { themeColor: "#1f7a45", width: "device-width", initialScale: 1 };
+export const viewport = { themeColor: "#587960", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }) {
   return (
