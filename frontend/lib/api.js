@@ -3,6 +3,10 @@ import { reportNet, isNetworkError } from "./useNetStatus";
 // backend (http://127.0.0.1:8000) руу дамжуулна, CORS асуудалгүй. Vercel дээр backend-ийн бүтэн хаяг өгнө.
 const RAW_API = process.env.NEXT_PUBLIC_API_URL || "";
 const BASE = (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(RAW_API) ? "" : RAW_API).replace(/\/$/, "");
+// Protected Preview backend is reached via same-origin server relay. Production stays unchanged.
+const VOICE_PREVIEW = !!process.env.NEXT_PUBLIC_VOICE_API_URL;
+const VOICE_BASE = VOICE_PREVIEW ? "" : BASE;
+const VOICE_PATH = VOICE_PREVIEW ? "/api/voice-preview" : "/api/voice";
 const CACHE = new Map();
 const MAX_CACHE = 80;
 
@@ -14,10 +18,10 @@ function cacheSet(key, val) {
   CACHE.set(key, val);
 }
 
-async function request(path, options) {
+async function request(path, options, binary = false, base = BASE) {
   let res;
   try {
-    res = await fetch(BASE + path, options);
+    res = await fetch(base + path, options);
   } catch (e) {
     if (e?.name !== "AbortError" && isNetworkError(e)) {
       reportNet(false);
@@ -36,7 +40,7 @@ async function request(path, options) {
     } catch {}
     throw new Error(msg);
   }
-  return res.json();
+  return binary ? res.arrayBuffer() : res.json();
 }
 
 async function cachedGet(path, signal) {
@@ -57,6 +61,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
+  transcribe: (wav, signal) => request(VOICE_PATH + "/transcribe", {
+    method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav, signal, cache: "no-store",
+  }, false, VOICE_BASE),
+  speak: (text, signal) => request(VOICE_PATH + "/speak", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal, cache: "no-store",
+  }, true, VOICE_BASE),
   pushKey: () => request("/api/push/key"),
   pushSubscribe: (body) =>
     request("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
