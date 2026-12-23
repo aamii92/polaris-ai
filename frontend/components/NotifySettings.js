@@ -15,6 +15,8 @@ function detectSupport() {
   const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
   const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // Instagram, Facebook, Messenger, TikTok г.м. апп доторх хөтөч мэдэгдэл дэмждэггүй
+  if (/Instagram|FBAN|FBAV|FB_IAB|Messenger|Line\/|TikTok|musical_ly|Snapchat|; wv\)/i.test(navigator.userAgent)) return ios ? "inapp-ios" : "inapp";
   if (ios && !standalone) return "ios-install";
   return ok ? "ok" : "unsupported";
 }
@@ -150,6 +152,20 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
     }
   }
 
+  function openInChrome() {
+    const u = new URL(window.location.href);
+    window.location.href = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      setMsg({ ok: true, text: "Холбоос хуулагдлаа. Chrome эсвэл Safari нээгээд хаягийн мөрөнд буулгана уу." });
+    } catch {
+      setMsg({ ok: false, text: `Холбоос: ${window.location.origin}` });
+    }
+  }
+
   return (
     <div className="ntf">
       <label className="ntf-label" htmlFor="ntf-soum">Миний нутаг</label>
@@ -161,7 +177,18 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
       <Check checked={drought} onChange={(v) => update({ drought: v })} title="Гангийн сэрэмжлүүлэг" desc="Гангийн эрсдэл нэмэгдэх үед" />
       <Check checked={weather} onChange={(v) => update({ weather: v })} title="Цаг агаарын сэрэмжлүүлэг" desc="Хүчтэй салхи, цас, хүйтрэл" />
 
-      {support === "ios-install" ? (
+      {support === "inapp" || support === "inapp-ios" ? (
+        <div className="ntf-hint">
+          Та Instagram/Facebook доторх хөтчөөр орсон байна — энд мэдэгдэл ажилладаггүй.{" "}
+          {support === "inapp"
+            ? <>Баруун дээд талын <b>⋮</b> → <b>«Open in Chrome»</b> дарна уу.</>
+            : <>Баруун доод/дээд талын <b>⋯</b> → <b>«Open in Safari»</b> дарна уу.</>}
+          <div className="ntf-actions">
+            {support === "inapp" && <button type="button" className="ntf-btn" onClick={openInChrome}>Chrome-оор нээх</button>}
+            <button type="button" className="ntf-btn ghost" onClick={copyLink}>📋 Холбоос хуулах</button>
+          </div>
+        </div>
+      ) : support === "ios-install" ? (
         <div className="ntf-hint">
           📱 <b>iPhone дээр:</b> Safari-гийн доод талын <b>Хуваалцах</b> (⬆️) товч → <b>«Add to Home Screen»</b> дарж апп болгон нэмээд,
           нүүр дэлгэцээс нээж энд мэдэгдлээ асаана уу.
