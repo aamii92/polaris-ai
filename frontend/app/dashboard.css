@@ -248,3 +248,48 @@ button:disabled { cursor: not-allowed; }
 .farm-saved { color: #176436; }
 .farm-error { color: #a12622; }
 @media (max-width: 400px) { .farm-tile { padding: 9px; } .farm-risk-status { font-size: 12px; } }
+
+/* Нэмэлт тайлбарууд: хаалттай үед нэг мөр, шинэ цэс эсвэл том картгүй. */
+.risk-explanation, .model-evaluation { border: 1px solid #d5e5d9; border-radius: 9px; background: #f4f9f4; min-width: 0; }
+.risk-explanation > summary, .model-evaluation > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; color: var(--forest); font-size: 13px; font-weight: 650; min-height: 42px; }
+.risk-explanation > summary::-webkit-details-marker, .model-evaluation > summary::-webkit-details-marker { display: none; }
+.risk-explanation > summary > span:nth-child(2), .model-evaluation > summary > span:first-child { flex: 1; min-width: 0; }
+.explain-info { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 800; }
+.explain-chevron { color: var(--forest); margin-left: auto; flex: none; }
+details[open] > summary > .explain-chevron { transform: rotate(180deg); }
+.explain-body { border-top: 1px solid #d5e5d9; padding: 10px 12px 12px; display: grid; gap: 8px; font-size: 13px; }
+.explain-body p { margin: 0; }
+.explain-muted, .eval-caption { color: #526357; font-size: 12px; line-height: 1.5; }
+.explain-factors { display: grid; gap: 0; margin: 0; }
+.explain-factors > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid #dce7df; align-items: start; }
+.explain-factors dt { font-weight: 600; min-width: 0; }
+.explain-factors dd { display: grid; gap: 2px; margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.explain-factors dd span { font-size: 12px; color: #526357; }
+.model-evaluation { margin-top: 14px; }
+.model-evaluation > summary { font-size: 15px; padding: 12px 16px; }
+.eval-body { display: grid; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid #d5e5d9; }
+.eval-body p { margin: 0; }
+.eval-lead { font-size: 14px; }
+.eval-periods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.eval-period { border: 1px solid #dce7df; padding: 12px; min-width: 0; background: #fff; border-radius: 8px; }
+.eval-period h4 { margin: 0 0 3px; font-size: 14px; }
+.eval-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.eval-table th, .eval-table td { padding: 7px 5px; border-bottom: 1px solid #e2e9e3; text-align: right; vertical-align: middle; }
+.eval-table th:first-child { text-align: left; }
+.eval-table td { white-space: nowrap; }
+.eval-table thead { background: #edf4ee; color: #35553d; }
+.eval-table th small { display: block; font-size: 11px; font-weight: 400; color: #526357; margin-top: 2px; }
+.eval-table tbody tr:last-child > * { border-bottom: 0; }
+.eval-diagonal { background: #dcf0df; font-weight: 700; color: #176436; }
+.eval-more { border-top: 1px solid #d5e5d9; padding-top: 8px; min-width: 0; }
+.eval-more > summary { cursor: pointer; font-size: 13px; font-weight: 650; padding: 5px 0; color: var(--forest); }
+.eval-more[open] > .eval-periods, .eval-more[open] > .eval-caption { margin-top: 8px; }
+.eval-table-wrap { overflow-x: auto; }
+.eval-caption a { color: #176436; text-decoration: underline; }
+@media (max-width: 740px) {
+  .eval-periods { grid-template-columns: minmax(0,1fr); }
+  .eval-body { padding: 10px; }
+  .eval-period { padding: 8px; }
+  .eval-table { font-size: 12px; }
+  .eval-table th, .eval-table td { padding: 7px 3px; }
+}
