@@ -288,8 +288,13 @@ Gemini API-д дамжина (Google-ийн [өгөгдөл ашиглалтын
   `GEMINI_VOICE_TTS_MODEL`-оор тохируулна (Gemini 3.8 TTS Interactions API-н загвар).
 - Vercel-ийн frontend Preview нь хуучин production backend руу холбогддог бол
   frontend-ийн тухайн branch-ийн Preview environment-д `NEXT_PUBLIC_VOICE_API_URL` =
-  шинэ backend Preview-ийн хаягийг тохируулан redeploy хийнэ. Backend Preview нь
-  browser-ээс хандах боломжтой, Gemini түлхүүртэй, зохих CORS тохиргоотой байх ёстой.
+  шинэ backend Preview-ийн хаягийг тохируулан redeploy хийнэ. Backend Preview нь Gemini түлхүүртэй байх ёстой. Vercel Deployment Protection-ийг
+  унтраахгүй: backend project → Settings → Deployment Protection → Protection Bypass
+  for Automation → Create. Үүссэн secret-ийг **frontend Preview**-ийн
+  `VOICE_BACKEND_BYPASS_SECRET` (NEXT_PUBLIC_ prefix-гүй) хувьсагчид оруулна.
+  Frontend redeploy хийсний дараа зөвхөн voice хүсэлт same-origin Next серверийн relay-аар
+  backend руу дамжина; browser secret-г хэзээ ч хүлээж авахгүй. Production-д энэ хоёр
+  Preview env хувьсагч хэрэггүй. Secret-г git, chat, URL эсвэл client кодод оруулахгүй.
 - Дууны endpoint-д төлбөрийн квот/нийт хэрэглээг Vercel WAF эсвэл API gateway-д
   хязгаарлахыг зөвлөж байна. Код нь хүсэлтийн хэмжээ, хугацаа, нэг instance-ийн
   зэрэгцээ хүсэлтийг хязгаарладаг; бүх instance-ийн нэгдсэн rate limit биш.
