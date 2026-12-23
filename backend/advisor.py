@@ -265,14 +265,65 @@ def _all_numbers(obj):
 _DOMAIN_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0, 14.0, 15.0, 16.0, 20.0, 30.0, 32.0, 40.0, 90.0, 100.0}
 
 
+def _norm_name(s) -> str:
+    return re.sub(r"[\s\-]", "", str(s or "").lower())
+
+
+def _entities(obj, out=None):
+    """ӨГӨГДӨЛ доторх {soum, aimag} бүхий хэсэг бүр → (аймаг, сум, тухайн хэсгийн ӨӨРИЙН тоонууд).
+    Дотор нь байгаа өөр сумын хэсэг (жишээ нь recommended_soums)-ийг тусад нь тооцно."""
+    out = [] if out is None else out
+    if isinstance(obj, dict):
+        if obj.get("soum") and obj.get("aimag"):
+            own = {k: v for k, v in obj.items()
+                   if not (isinstance(v, dict) and v.get("soum")) and
+                   not (isinstance(v, list) and any(isinstance(x, dict) and x.get("soum") for x in v))}
+            out.append((_norm_name(obj["aimag"]), _norm_name(obj["soum"]), set(_all_numbers(own))))
+        for v in obj.values():
+            _entities(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _entities(v, out)
+    return out
+
+
+_ENTITY_RE = re.compile(r"([А-ЯЁӨҮ][а-яёөү]+(?:-[А-ЯЁӨҮа-яёөү][а-яёөү]+)?)\s+(?:аймгийн|хотын|нийслэлийн)\s+"
+                        r"([А-ЯЁӨҮ][а-яёөү]+(?:-[А-ЯЁӨҮа-яёөү][а-яёөү]+)?)")
+
+
+def _misattributed(text: str, facts: dict, allowed_extra: set) -> list:
+    """"X аймгийн Y сум ... <тоо>" — тоо нь өөр сумынх бөгөөд Y-ийнх биш бол алдаа (ижил нэртэй сумдыг андуурах)."""
+    ents = _entities(facts)
+    if len(ents) < 2:
+        return []
+    bad = []
+    for sentence in re.split(r"(?<=[.!?;\n])", text):
+        ms = list(_ENTITY_RE.finditer(sentence))
+        for i, m in enumerate(ms):
+            a, so = _norm_name(m.group(1)), _norm_name(m.group(2))
+            mine = [e for e in ents if a == e[0] and so.startswith(e[1])]
+            if not mine:
+                continue
+            own = set().union(*(e[2] for e in mine))
+            others = set().union(*(e[2] for e in ents if e not in mine))
+            window = sentence[m.end(): ms[i + 1].start() if i + 1 < len(ms) else len(sentence)]
+            for x in re.findall(r"\d+(?:[.,]\d+)?", window):
+                n = float(x.replace(",", "."))
+                if n in others and n not in own and n not in allowed_extra:
+                    bad.append(f"{m.group(1)} аймгийн {m.group(2)}: {x}")
+    return bad
+
+
 def check_numbers(text: str, facts: dict, extra: str = "") -> dict:
-    """Хариулт дахь тоо бүр JSON-д (эсвэл хэрэглэгчийн асуулт, домэйны тогтмолд) байгаа эсэх."""
+    """Хариулт дахь тоо бүр JSON-д (эсвэл хэрэглэгчийн асуулт, домэйны тогтмолд) байгаа эсэх,
+    мөн тоо нь зөв сумтайгаа холбогдсон эсэх (ижил нэртэй сумдыг андуурахаас сэргийлнэ)."""
     allowed = set(_all_numbers(facts)) | set(_all_numbers(extra)) | _DOMAIN_NUMBERS
     # мянгатын тусгаарлагч ("152,300", "152 300") → 152300 (малын тоо г.м. том тоо)
     text = re.sub(r"(?<=\d)[,\u00a0\u202f ](?=\d{3}(?!\d))", "", text)
     found = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", text)]
     bad = sorted({n for n in found if n not in allowed})
-    return {"numbers_in_text": len(found), "unmatched": bad, "ok": not bad}
+    wrong = _misattributed(text, facts, set(_all_numbers(extra)) | _DOMAIN_NUMBERS)
+    return {"numbers_in_text": len(found), "unmatched": bad, "misattributed": wrong, "ok": not bad and not wrong}
 
 
 def advise(origin: dict, recs: list, role: str) -> dict:
@@ -306,6 +357,7 @@ CHAT_SYSTEM_PROMPT = """Чи "Полярис" — Монголын малчид,
    - Бэлчээрийн өөрчлөлт/өвс тэжээл асуувал: vci, pasture_trend_last_16d, forecast, soil_moisture
    - Нүүдэл/отор асуувал: recommended_soums-аас эхний 2–3 сумыг аймаг, зай (км), эрсдэл (%), хур тунадастай нь дурд. Хоосон бол ойролцоо эрсдэл багатай сум олдсонгүй гээд байгаа газартаа бэлтгэх зөвлөгөө өг. Төгсгөлд нь "Очих газрынхаа засаг даргатай урьдчилан тохиролцоорой" гэж бич.
    - Малын тоо, бэлчээрийн ачаалал асуувал: livestock (ҮСХ-ны census_year оны тооллого). recommended_soums-ийн livestock_load (бага/дунд/их) нь бэлчээрийн ачааллыг харуулна — нүүх газар санал болгохдоо "мал цөөнтэй, бэлчээрийн ачаалал бага" гэж дурдаж болно. Сарлаг нь үхэрт багтдаг.
+   - Ижил нэртэй сум олон байвал (жишээ нь Ховд, Баян-Өлгий, Говь-Алтайн Алтай) сум бүрийг АЙМАГТАЙ нь хамт нэрлэ, тоо бүрийг яг өөрийн сумтай нь холбо. "Хамгийн олон/их" гэж харьцуулбал asked_soums_livestock_most_first-ийн дарааллыг ашигла.
    - Өөр аймаг/сумын тухай асууж asked_aimags эсвэл asked_soums ирсэн бол тэр өгөгдлөөр шууд хариул.
 2.1. ӨГӨГДӨЛ-д дараах нэмэлт мэдээлэл байж болно, тэдгээрийг ЭРЧМИЙГ ашигла:
    - live_weather.alerts_next_16_days: ирэх 16 хоногийн сэрэмжлүүлэг (цасан шуурга, их цас, хүйтний эрч, хүчтэй салхи, халуун, их бороо).
@@ -382,8 +434,13 @@ def run_chat(system: str, facts: dict, question: str, history: list, fallback) -
             text, source = _gemini(system, contents, 2500), "gemini"
             chk = check_numbers(text, facts, question)
             if not chk["ok"]:          # нэг удаа засуулж дахин асууна
-                fix = (f"Таны хариултад ӨГӨГДӨЛ-д байхгүй тоо байна: {chk['unmatched']}. "
-                       "Зөвхөн ӨГӨГДӨЛ-ийн тоог ашиглан хариултаа дахин бич.")
+                fix = ""
+                if chk["unmatched"]:
+                    fix += f"Таны хариултад ӨГӨГДӨЛ-д байхгүй тоо байна: {chk['unmatched']}. "
+                if chk.get("misattributed"):
+                    fix += (f"Тоог буруу сумтай холбосон байна: {chk['misattributed']}. "
+                            "Тоо бүрийг ӨГӨГДӨЛ-д яг тэр аймаг, сумын дор бичигдсэн утгаар нь бич. ")
+                fix += "Зөвхөн ӨГӨГДӨЛ-ийн тоог ашиглан хариултаа дахин бич."
                 contents += [{"role": "model", "parts": [{"text": text}]},
                              {"role": "user", "parts": [{"text": fix}]}]
                 text, source = _gemini(system, contents, 2500), "gemini_retry"

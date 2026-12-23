@@ -124,6 +124,12 @@ def general_facts(rows: list, question: str, role: str, radius_km: float, histor
             recs = recommend(r, rows, radius_km) if role == "herder" else []
             hist = history_fn(r["soum_id"], r["year"]) if history_fn else None
             facts["asked_soums"].append(build_facts(r, recs, role, history=hist, n_recs=3))
+        # Олон сум асуусан бол малын тоогоор эрэмбэлсэн жагсаалт (харьцуулахдаа андуурахгүйн тулд)
+        with_ls = [f for f in facts["asked_soums"] if f.get("livestock", {}).get("total_head") is not None]
+        if len(with_ls) > 1:
+            facts["asked_soums_livestock_most_first"] = [
+                {"soum": f["soum"], "aimag": f["aimag"], "total_head": f["livestock"]["total_head"]}
+                for f in sorted(with_ls, key=lambda f: -f["livestock"]["total_head"])]
     return facts
 
 
