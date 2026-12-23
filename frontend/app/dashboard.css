@@ -7,7 +7,11 @@
   --forest-light: #e9f1eb;
   --shadow: 0 2px 5px rgb(24 54 37 / 5%);
 }
-body { min-height: 100vh; }
+body {
+  min-height: 100vh;
+  background: linear-gradient(150deg, #e0f4d8 0%, #aadfba 50%, #e8f5eb 100%);
+  background-repeat: no-repeat;
+}
 button, input, select { font-family: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
   outline: 3px solid #588c71; outline-offset: 3px;
@@ -31,9 +35,9 @@ button:disabled { cursor: not-allowed; }
 .bell-icon::after { content: ""; position: absolute; height: 3px; width: 4px; bottom: -5px; left: 3px; border-radius: 0 0 4px 4px; background: currentColor; }
 .dashboard-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 6px 1px 0; }
 .dashboard-heading h2 { font-size: clamp(23px, 2.2vw, 31px); letter-spacing: -.035em; line-height: 1.2; }
-.dashboard-heading p { color: var(--muted); margin: 5px 0 0; font-size: 14px; }
+.dashboard-heading p { color: #3e5946; margin: 5px 0 0; font-size: 14px; }
 .role-control { display: grid; gap: 4px; flex: none; }
-.role-control > span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.role-control > span { font-size: 12px; font-weight: 600; color: #3e5946; }
 .seg { background: #e4ebe5; border: 1px solid #dae4dc; border-radius: 9px; padding: 3px; }
 .seg button { font-size: 14px; padding: 8px 14px; min-height: 36px; }
 .seg button.on { color: var(--forest); background: #fff; box-shadow: var(--shadow); }
@@ -105,7 +109,7 @@ button:disabled { cursor: not-allowed; }
 .weather-facts { grid-column: 1 / -1; }
 .region-link { background: transparent; color: var(--forest); border: 0; padding: 5px 0; font-weight: 700; text-align: left; }
 .region-link:hover { text-decoration: underline; }
-.foot { color: var(--muted); background: transparent; padding: 8px 0 14px; font-size: 12px; line-height: 1.6; }
+.foot { color: #3e5946; background: transparent; padding: 8px 0 14px; font-size: 12px; line-height: 1.6; }
 .fab, .fchat-head { background: linear-gradient(135deg, var(--action-green), #0f766e); }
 .fab { box-shadow: 0 4px 16px #15803d33; }
 .howto { border-color: var(--line); box-shadow: var(--shadow); }
