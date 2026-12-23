@@ -108,7 +108,7 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
       if (picked) onPickHome?.(picked);
       reg.showNotification("✅ Polaris AI", {
         body: `${picked?.soum_name || "Таны нутаг"}: мэдэгдэл асаалттай. Сэрэмжлүүлэг гарвал энд ирнэ.`,
-        icon: "/icon-192.png", badge: "/badge-72.png", tag: "polaris-welcome", lang: "mn",
+        icon: "/icons/icon-192.png", badge: "/icons/badge-72.png", tag: "polaris-welcome", lang: "mn",
       });
       setMsg({ ok: true, text: "Мэдэгдэл асаалаа. Туршилтын мэдэгдэл ирсэн байх ёстой." });
     } catch (e) {
@@ -154,6 +154,20 @@ export default function NotifySettings({ soums, defaultSoumId, role, onPickHome,
       setMsg({ ok: false, text: "Хадгалж чадсангүй: " + (e?.message || e) });
     } finally {
       setBusy(false);
+    }
+  }
+
+  function openInChrome() {
+    const u = new URL(window.location.href);
+    window.location.href = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      setMsg({ ok: true, text: "Холбоос хуулагдлаа. Chrome эсвэл Safari нээгээд хаягийн мөрөнд буулгана уу." });
+    } catch {
+      setMsg({ ok: false, text: `Холбоос: ${window.location.origin}` });
     }
   }
 

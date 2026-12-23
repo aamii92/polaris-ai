@@ -3,6 +3,7 @@ import { classInfo, fmtDate, pct, regionLabel, regionShort, isCapital } from "..
 import VciChart from "./VciChart";
 import ChatBox from "./ChatBox";
 import WeatherCard from "./WeatherCard";
+import { droughtTiming, fmtDateTimeMn, MAX_SAVED } from "../lib/offlineDb";
 
 function Badge({ cls, big }) {
   const c = classInfo(cls);
@@ -61,7 +62,72 @@ function Verdict({ s, role }) {
   );
 }
 
-export default function SoumPanel({ detail, loading, role, radiusKm, recommendationsLoading, setRadiusKm, onSelect, homeId, onToggleHome, onOpenNotifications }) {
+const LIVESTOCK = [["sheep", "🐑", "Хонь"], ["goat", "🐐", "Ямаа"], ["horse", "🐴", "Адуу"], ["cattle", "🐄", "Үхэр"], ["camel", "🐫", "Тэмээ"]];
+const nfmt = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("mn-MN").replace(/,/g, " "));
+const LOAD_COLOR = { бага: "#2f9e5b", дунд: "#b7791f", их: "#d1433f" };
+
+/** Сумын малын тоо (ҮСХ-ны жил бүрийн тооллого) ба бэлчээрийн ачаалал */
+function LivestockCard({ ls }) {
+  if (!ls) return <p className="muted small">Энэ сумын малын тооны мэдээлэл алга.</p>;
+  return (
+    <div className="ls">
+      <div className="ls-grid">
+        {LIVESTOCK.map(([k, ic, name]) => (
+          <div key={k} className="ls-item">
+            <span className="ls-ic" aria-hidden="true">{ic}</span>
+            <b>{nfmt(ls[k])}</b>
+            <span>{name}</span>
+          </div>
+        ))}
+      </div>
+      {ls.yak ? <div className="ls-yak">Үүнээс сарлаг: <b>{nfmt(ls.yak)}</b> (үхэрт багтсан)</div> : null}
+      <div className="ls-sum">
+        <span>Нийт <b>{nfmt(ls.total)}</b> толгой</span>
+        {ls.settlement && (
+          <span className="muted">Аймгийн төв / хот суурин тул бэлчээрийн ачааллыг тооцоогүй — мал нь ойр орчмын сумдад бэлчдэг.</span>
+        )}
+        {ls.density != null && (
+          <span title="Хонин толгойд шилжүүлсэн малын тоог сумын талбайд хуваасан. Бага байх тусам бэлчээрийн ачаалал бага.">
+            Бэлчээрийн ачаалал: <b style={{ color: LOAD_COLOR[ls.level] }}>{ls.level}</b> · {nfmt(Math.round(ls.density))} хонин толгой/км²
+          </span>
+        )}
+      </div>
+      <div className="ls-src">ҮСХ, {ls.year} оны жилийн эцсийн тооллого · зуны отор нүүдлийг тусгаагүй</div>
+    </div>
+  );
+}
+
+/** Интернэтгүй үед харахаар хадгалах / шинэчлэх / устгах */
+function OfflineControls({ s, saved, busy, msg, onSave, onDelete }) {
+  if (!onSave) return null;
+  return (
+    <div className={"offline-ctl" + (saved ? " on" : "")}>
+      {saved ? (
+        <>
+          <div className="offline-ctl-text">
+            <b>✓ Offline хадгалсан</b>
+            <span>Шинэчилсэн: {fmtDateTimeMn(saved.updated_at)}</span>
+          </div>
+          <div className="offline-ctl-btns">
+            <button type="button" onClick={() => onSave(s)} disabled={busy}>{busy ? "…" : "🔄 Шинэчлэх"}</button>
+            <button type="button" className="danger" onClick={() => onDelete(s)} disabled={busy}>🗑 Устгах</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button type="button" className="offline-save" onClick={() => onSave(s)} disabled={busy}>
+            {busy ? "Хадгалж байна…" : "📥 Интернэтгүй үед харахаар хадгалах"}
+          </button>
+          <span className="offline-ctl-hint">Хамгийн сүүлийн таамаг, цаг агаар, зөвлөмж хадгалагдана · {MAX_SAVED} хүртэл сум</span>
+        </>
+      )}
+      {msg && <div className={"offline-msg" + (msg.ok ? " ok" : " err")}>{msg.text}</div>}
+    </div>
+  );
+}
+
+export default function SoumPanel({ detail, loading, role, radiusKm, recommendationsLoading, setRadiusKm, onSelect, homeId, onToggleHome, onOpenNotifications,
+  savedOffline, offlineBusy, offlineMsg, onSaveOffline, onDeleteOffline }) {
   if (loading && !detail) return <div className="panel-empty">Ачаалж байна…</div>;
   if (!detail)
     return (
@@ -101,6 +167,20 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         </div>
       </div>
 
+      {detail.offline && (
+        <div className="offline-banner">
+          <b>📴 Интернэт холболтгүй байна. Өмнө хадгалсан мэдээллийг харуулж байна.</b>
+          <span>Хамгийн сүүлд шинэчилсэн: {fmtDateTimeMn(detail.fetched_at)}</span>
+          <span>Шинэ таамаглал авахад интернэт шаардлагатай.</span>
+        </div>
+      )}
+      {(() => {
+        const t = droughtTiming(s);
+        return t.note ? <div className="timing-note">ⓘ {t.note}</div> : null;
+      })()}
+
+      <OfflineControls s={s} saved={savedOffline} busy={offlineBusy} msg={offlineMsg} onSave={onSaveOffline} onDelete={onDeleteOffline} />
+
       <Verdict s={s} role={role} />
 
       <div className="cards">
@@ -118,8 +198,14 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         </div>
       </div>
 
+      {(detail.livestock || role === "herder") && (
+        <Section title={`🐄 Малын тоо${detail.livestock?.year ? ` · ${detail.livestock.year}` : ""}`} defaultOpen={role === "herder"}>
+          <LivestockCard ls={detail.livestock} />
+        </Section>
+      )}
+
       <Section title="🌤 Цаг агаар ба сэрэмжлүүлэг" defaultOpen>
-        <WeatherCard lat={s.center_lat} lon={s.center_lon} name={s.soum_name} hideTitle />
+        <WeatherCard soumId={s.soum_id} aimag={s.aimag_name} lat={s.center_lat} lon={s.center_lon} name={s.soum_name} hideTitle />
       </Section>
 
       <button type="button" className="panel-notify" onClick={onOpenNotifications}>
@@ -149,14 +235,19 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
             <ol className="recs">
               {recs.map((r) => (
                 <li key={r.soum_id} onClick={() => onSelect(r.soum_id)}
-                  title={`Хур тунадас хэвийн хэмжээний ${pct(r.rain_pct_of_normal)}`}>
+                  title={`Хур тунадас хэвийн хэмжээний ${pct(r.rain_pct_of_normal)}${r.livestock_per_km2 != null ? ` · бэлчээрийн ачаалал ${r.livestock_per_km2} хонин толгой/км²` : ""}`}>
                   <div className="rec-main">
                     <b>{r.soum_name}</b>
                     <div className="small muted">{regionShort(r.aimag_name)} · {r.distance_km} км · эрсдэл {r.risk_pct}%</div>
+                    {r.livestock_level && (
+                      <div className="small rec-ls" title={`Бэлчээрийн ачаалал: ${r.livestock_per_km2} хонин толгой/км² (ҮСХ-ны тооллого)`}>
+                        🐑 Мал: <b style={{ color: LOAD_COLOR[r.livestock_level] }}>{r.livestock_level === "бага" ? "цөөн" : r.livestock_level === "их" ? "олон" : "дунд"}</b>
+                      </div>
+                    )}
                   </div>
                   <div className="rec-right">
                     <Badge cls={r.pred_class} />
-                    <span className="score" title="Нүүдлийн оноо (0–100): эрсдэл бага, хур тунадас их, зай ойр байх тусам өндөр">{r.score}<small> оноо</small></span>
+                    <span className="score" title="Нүүдлийн оноо (0–100): эрсдэл бага, хур тунадас их, зай ойр, мал цөөн байх тусам өндөр">{r.score}<small> оноо</small></span>
                   </div>
                 </li>
               ))}
@@ -165,9 +256,9 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         </Section>
       )}
 
-      <Section title={`💬 Энэ ${isCapital(s.aimag_name) ? "дүүргийн" : "сумын"} талаар Polaris AI-аас асуух`}>
+      {!detail.offline && <Section title={`💬 Энэ ${isCapital(s.aimag_name) ? "дүүргийн" : "сумын"} талаар Polaris AI-аас асуух`}>
         <ChatBox key={`${s.soum_id}-${s.year}-${s.doy}-${role}`} soum={s} role={role} radiusKm={radiusKm} compactHead />
-      </Section>
+      </Section>}
       {role === "herder" && (
         <p className="disclaimer">⚠ Шийдвэр гаргахад туслах мэдээлэл. Отор нүүдлээс өмнө засаг захиргаа, бэлчээрийн даацыг тодруулна уу.</p>
       )}
