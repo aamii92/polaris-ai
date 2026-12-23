@@ -1,0 +1,185 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "../lib/api";
+
+const PREF_KEY = "polaris_notify_v1";
+
+function b64ToBytes(b64) {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+function detectSupport() {
+  if (typeof window === "undefined") return "unknown";
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (ios && !standalone) return "ios-install";
+  return ok ? "ok" : "unsupported";
+}
+
+function Check({ checked, onChange, title, desc, disabled }) {
+  return (
+    <label className={"ntf-row" + (disabled ? " dis" : "")}>
+      <span>
+        <b>{title}</b>
+        <small>{desc}</small>
+      </span>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <i className="ntf-check" aria-hidden="true" />
+    </label>
+  );
+}
+
+/** Утсанд мэдэгдэл: гангийн эрсдэл нэмэгдэх, цаг агаарын аюултай үзэгдэл. Бүртгэл шаардахгүй. */
+export default function NotifySettings({ soums, defaultSoumId, role, onPickHome, onStatus }) {
+  const [support, setSupport] = useState("unknown");
+  const [soumId, setSoumId] = useState(defaultSoumId || "");
+  const [drought, setDrought] = useState(true);
+  const [weather, setWeather] = useState(true);
+  const [sub, setSub] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // { ok, text }
+
+  const options = useMemo(
+    () =>
+      (soums || [])
+        .map((s) => ({ id: s.soum_id, label: `${s.aimag_name} · ${s.soum_name}`, s }))
+        .sort((a, b) => a.label.localeCompare(b.label, "mn")),
+    [soums]
+  );
+
+  // Хадгалсан тохиргоо + одоогийн бүртгэлийг сэргээх
+  useEffect(() => {
+    const sup = detectSupport();
+    setSupport(sup);
+    try {
+      const p = JSON.parse(localStorage.getItem(PREF_KEY) || "null");
+      if (p) {
+        if (p.soum_id) setSoumId(p.soum_id);
+        setDrought(p.drought !== false);
+        setWeather(p.weather !== false);
+      }
+    } catch {}
+    if (sup !== "ok") return;
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((s) => setSub(s))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => { if (!soumId && defaultSoumId) setSoumId(defaultSoumId); }, [defaultSoumId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onStatus?.(!!sub); }, [sub]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function savePrefs(p) {
+    try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {}
+  }
+
+  async function sendToServer(s, prefs) {
+    await api.pushSubscribe({ subscription: s.toJSON(), soum_id: prefs.soum_id, drought: prefs.drought, weather: prefs.weather, role });
+  }
+
+  async function enable() {
+    if (!soumId) { setMsg({ ok: false, text: "Эхлээд нутгаа сонгоно уу." }); return; }
+    if (!drought && !weather) { setMsg({ ok: false, text: "Дор хаяж нэг төрлийн мэдэгдэл сонгоно уу." }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setMsg({ ok: false, text: "Мэдэгдэл зөвшөөрөгдсөнгүй. Хөтчийн тохиргооноос энэ сайтын «Notifications»-ийг Allow болгоно уу." });
+        return;
+      }
+      const { public_key } = await api.pushKey();
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const s = (await reg.pushManager.getSubscription()) ||
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(public_key) }));
+      const prefs = { soum_id: soumId, drought, weather };
+      await sendToServer(s, prefs);
+      savePrefs(prefs);
+      setSub(s);
+      const picked = options.find((o) => o.id === soumId)?.s;
+      if (picked) onPickHome?.(picked);
+      reg.showNotification("✅ Polaris AI", {
+        body: `${picked?.soum_name || "Таны нутаг"}: мэдэгдэл асаалттай. Сэрэмжлүүлэг гарвал энд ирнэ.`,
+        icon: "/icon-192.png", badge: "/badge-72.png", tag: "polaris-welcome", lang: "mn",
+      });
+      setMsg({ ok: true, text: "Мэдэгдэл асаалаа. Туршилтын мэдэгдэл ирсэн байх ёстой." });
+    } catch (e) {
+      setMsg({ ok: false, text: "Асааж чадсангүй: " + (e?.message || e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disable() {
+    setBusy(true); setMsg(null);
+    try {
+      if (sub) {
+        const endpoint = sub.endpoint;
+        await sub.unsubscribe().catch(() => {});
+        await api.pushUnsubscribe(endpoint).catch(() => {});
+      }
+      setSub(null);
+      setMsg({ ok: true, text: "Мэдэгдэл унтарлаа." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Асаалттай үед тохиргоо өөрчлөгдвөл серверт шууд хадгална
+  async function update(next) {
+    const prefs = { soum_id: soumId, drought, weather, ...next };
+    if (next.soum_id !== undefined) setSoumId(next.soum_id);
+    if (next.drought !== undefined) setDrought(next.drought);
+    if (next.weather !== undefined) setWeather(next.weather);
+    savePrefs(prefs);
+    if (!sub) return;
+    if (!prefs.drought && !prefs.weather) { await disable(); return; }
+    try {
+      await sendToServer(sub, prefs);
+      if (next.soum_id) {
+        const picked = options.find((o) => o.id === next.soum_id)?.s;
+        if (picked) onPickHome?.(picked);
+      }
+      setMsg({ ok: true, text: "Хадгаллаа ✓" });
+    } catch (e) {
+      setMsg({ ok: false, text: "Хадгалж чадсангүй: " + (e?.message || e) });
+    }
+  }
+
+  return (
+    <div className="ntf">
+      <label className="ntf-label" htmlFor="ntf-soum">Миний нутаг</label>
+      <select id="ntf-soum" className="ntf-select" value={soumId} onChange={(e) => update({ soum_id: e.target.value })}>
+        <option value="" disabled>Сумаа сонгоно уу</option>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+      </select>
+
+      <Check checked={drought} onChange={(v) => update({ drought: v })} title="Гангийн сэрэмжлүүлэг" desc="Гангийн эрсдэл нэмэгдэх үед" />
+      <Check checked={weather} onChange={(v) => update({ weather: v })} title="Цаг агаарын сэрэмжлүүлэг" desc="Хүчтэй салхи, цас, хүйтрэл" />
+
+      {support === "ios-install" ? (
+        <div className="ntf-hint">
+          📱 <b>iPhone дээр:</b> Safari-гийн доод талын <b>Хуваалцах</b> (⬆️) товч → <b>«Add to Home Screen»</b> дарж апп болгон нэмээд,
+          нүүр дэлгэцээс нээж энд мэдэгдлээ асаана уу.
+        </div>
+      ) : support === "unsupported" ? (
+        <div className="ntf-hint">Энэ хөтөч мэдэгдэл дэмжихгүй байна. Chrome эсвэл Safari (iOS 16.4+) ашиглана уу.</div>
+      ) : sub ? (
+        <button type="button" className="ntf-btn on" onClick={disable} disabled={busy}>
+          {busy ? "…" : <>✓ Мэдэгдэл асаалттай <span>· Унтраах</span></>}
+        </button>
+      ) : (
+        <button type="button" className="ntf-btn" onClick={enable} disabled={busy || support === "unknown"}>
+          {busy ? "Асааж байна…" : "🔔 Утсандаа мэдэгдэл авах"}
+        </button>
+      )}
+
+      {msg && <div className={"ntf-msg" + (msg.ok ? " ok" : " err")}>{msg.text}</div>}
+      <p className="ntf-note">Өдөрт 2 удаа (07:00, 19:00) шалгаж, шинэ сэрэмжлүүлэг гарвал л мэдэгдэнэ. Таамаг тул баталгаагүй, албан мэдээг ЦУОШГ-аас тодруулна уу.</p>
+    </div>
+  );
+}

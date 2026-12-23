@@ -1,7 +1,7 @@
 export const CLASSES = {
-  0: { name: "Хэвийн", color: "#2f9e5b", soft: "#e3f4ea" },
-  1: { name: "Дунд ган", color: "#e9a722", soft: "#fdf1d8" },
-  2: { name: "Хүнд ган", color: "#d1433f", soft: "#fbe3e2" },
+  0: { name: "Хэвийн", color: "#2f9e5b", soft: "#e3f4ea", desc: "бэлчээр сайн" },
+  1: { name: "Дунд ган", color: "#e9a722", soft: "#fdf1d8", desc: "сийрэгжиж эхэлсэн" },
+  2: { name: "Хүнд ган", color: "#d1433f", soft: "#fbe3e2", desc: "бэлчээр маш муу" },
 };
 export const NO_DATA = { name: "Мэдээлэл хангалтгүй", color: "#c4c7cc", soft: "#f0f1f3" };
 

@@ -26,6 +26,30 @@ def precip_type(mm, snow_cm, tmax):
     return "цас" if tmax <= 0 else "бороо"
 
 
+def weather_alerts(days: list) -> list:
+    """16 хоногийн сэрэмжлүүлэг (frontend-ийн WeatherCard-тай ижил дүрэм).
+    Цасан шуурга: цас ≥ 1 см + салхи/шуурга ≥ 15 м/с (≥ 20 бол аюултай)."""
+    out = []
+    for i, d in enumerate(days):
+        snow, gust = d.get("snow_cm") or 0, max(d.get("gust_max_ms") or 0, d.get("wind_max_ms") or 0)
+        base = {"date": d["date"], "reliable": i < 10}
+        if snow >= 1 and gust >= 15:
+            out.append({**base, "type": "цасан шуурга", "level": "аюултай" if gust >= 20 else "анхаар",
+                        "snow_cm": snow, "wind_ms": gust})
+        elif snow >= 5:
+            out.append({**base, "type": "их цас", "level": "анхаар", "snow_cm": snow})
+        if d["min_c"] <= -30:
+            out.append({**base, "type": "хүйтний эрч", "level": "аюултай" if d["min_c"] <= -35 else "анхаар",
+                        "min_c": d["min_c"]})
+        if snow < 1 and gust >= 20:
+            out.append({**base, "type": "хүчтэй салхи", "level": "анхаар", "wind_ms": gust})
+        if d["max_c"] >= 35:
+            out.append({**base, "type": "халуун", "level": "анхаар", "max_c": d["max_c"]})
+        if (d.get("precip_mm") or 0) >= 20 and snow < 1:
+            out.append({**base, "type": "их бороо", "level": "анхаар", "precip_mm": d["precip_mm"]})
+    return out
+
+
 def get_weather(lat, lon):
     """Open-Meteo-оос цаг агаар татна. Холбогдож чадахгүй бол None (чат зогсохгүй)."""
     if lat is None or lon is None:
@@ -37,8 +61,8 @@ def get_weather(lat, lon):
     url = ("https://api.open-meteo.com/v1/forecast?"
            f"latitude={lat}&longitude={lon}"
            "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,wind_speed_10m"
-           "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max"
-           "&wind_speed_unit=ms&timezone=Asia%2FUlaanbaatar&forecast_days=5")
+           "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max"
+           "&wind_speed_unit=ms&timezone=Asia%2FUlaanbaatar&forecast_days=16")
     try:
         with urllib.request.urlopen(url, timeout=6) as r:
             j = json.loads(r.read())
@@ -51,7 +75,10 @@ def get_weather(lat, lon):
                          "max_c": round(d["temperature_2m_max"][i]), "min_c": round(d["temperature_2m_min"][i]),
                          "precip_mm": mm, "snow_cm": snow,
                          "precip_type": precip_type(mm, snow, d["temperature_2m_max"][i]),
-                         "wind_max_ms": round(d["wind_speed_10m_max"][i])})
+                         "wind_max_ms": round(d["wind_speed_10m_max"][i]),
+                         "gust_max_ms": round((d.get("wind_gusts_10m_max") or [0] * len(d["time"]))[i] or 0)})
+        alerts = weather_alerts(days)
+        days = days[:5]
         total = round(sum(x["precip_mm"] for x in days), 1)
         kinds = {x["precip_type"] for x in days if x["precip_type"]}
         out = {
@@ -62,6 +89,8 @@ def get_weather(lat, lon):
             "next_5_days": days,
             "precip_total_next_5_days_mm": total,
             "precip_kind_next_5_days": "бороо, цас" if len(kinds) > 1 else (next(iter(kinds)) if kinds else "орохгүй"),
+            "alerts_next_16_days": alerts,
+            "alerts_note": "reliable=false бол 10 хоногоос хойшх таамаг — өөрчлөгдөж болно",
         }
     except Exception as e:  # сүлжээ байхгүй г.м.
         print("Weather error:", e)

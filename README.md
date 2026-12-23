@@ -172,3 +172,43 @@ http://localhost:3000 нээгдэнэ. Backend (`uvicorn main:app --reload`) з
 3. Frontend-ийн URL гарсны дараа backend-ийн `CORS_ORIGINS`-д тэр URL-ийг бичээд backend-ийг **Redeploy** хийнэ.
 
 Vercel дээр Python backend асуудал гаргавал backend-ийг render.com дээр байршуулж болно. Render дээр Web Service үүсгэж, Root Directory-г `backend`, Start Command-ийг `uvicorn main:app --host 0.0.0.0 --port $PORT` гэж тохируулна.
+
+---
+
+# Шинэ улирлын таамаг шинэчлэх (2027 оноос хойш)
+
+Апп нь Supabase-д байгаа үеүүдийг харуулдаг тул шинэ өгөгдөл оруулахад он, сар автоматаар нэмэгдэнэ. Ургалтын улирлын турш **16 хоног тутам** дараах алхмуудыг хийнэ (~15 мин):
+
+1. GEE Code Editor дээр `gee/01_gee_export.js`-ийг нээж `START_YEAR = 2027`, `END_YEAR = 2027`, `TEST_MODE = false` гэж тохируулаад **Run** → Tasks → **RUN** дарна.
+2. Drive-аас `polaris_2027.csv`-г татаж `data/raw/`-д хуулна. Хуучин файл байвал дарж бичнэ.
+3. Өгөгдлийг боловсруулж, таамаг гаргаад Supabase руу оруулна:
+   ```bash
+   python src/build_dataset.py
+   python scripts/update_forecast.py --upload
+   ```
+   Олон жилийн дунджийг 2001–2019 оноор тооцдог тул загварыг дахин сургах шаардлагагүй. `update_forecast.py` нь хадгалсан загвараар (`models/best_model.joblib`) **хамгийн сүүлийн үеүүдийн бодит "ирэх сарын таамгийг"** гаргана. `train.py`-аас ялгаатай нь ирээдүй нь хараахан болоогүй үеүүдийг ч таамаглана.
+
+MODIS-ийн 16 хоногийн зураг үе дууссанаас хойш ~1–2 долоо хоногийн дараа GEE-д орж ирдэг.
+
+## Утсанд мэдэгдэл (Web Push)
+
+Хэрэглэгч сумаа сонгоод «🔔 Утсандаа мэдэгдэл авах» хэсгээс асаана. Бүртгэл шаардахгүй.
+Хоёр төрлийн мэдэгдэл байна: **гангийн эрсдэл нэмэгдэх** (шинэ таамаг муудсан) болон **цаг агаарын аюултай үзэгдэл**
+(өнөөдөр/маргааш цасан шуурга, их цас, хүйтний эрч, хүчтэй салхи, халуун, их бороо). Нэг сэрэмжлүүлэг нэг утсанд давтагдахгүй.
+
+Бүтэц: утас → `POST /api/push/subscribe` → Supabase `push_upsert` (anon зөвхөн бичнэ, уншиж чадахгүй)
+→ GitHub Actions (`.github/workflows/alerts.yml`, өдөрт 2 удаа) → `scripts/send_alerts.py` → утас.
+Secret key зөвхөн GitHub Secrets-д байна, Vercel-д ОРОХГҮЙ.
+
+Нэг удаагийн тохиргоо:
+1. Supabase → SQL Editor → `supabase/schema.sql`-ийн «Утасны мэдэгдэл» хэсгийг ажиллуулна.
+2. Түлхүүр үүсгэнэ: `npx web-push generate-vapid-keys` (Public ба Private key гарна).
+3. Vercel **backend** → Environment Variables: `VAPID_PUBLIC_KEY` = Public key → Redeploy.
+   (Локалд `backend/.env`-д мөн нэмнэ.)
+4. GitHub → Settings → Secrets and variables → Actions → New repository secret:
+   `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `VAPID_PRIVATE_KEY` (Private key), `VAPID_SUBJECT` (`mailto:таны@имэйл`),
+   `APP_URL` (frontend-ийн хаяг, жишээ нь `https://polaris-ai.vercel.app`).
+5. GitHub → Actions → «Polaris alerts» → Run workflow → mode `test` → утсанд туршилтын мэдэгдэл ирнэ.
+
+Тэмдэглэл: Android (Chrome) шууд ажиллана. iPhone дээр iOS 16.4+ ба сайтыг Safari-аас «Add to Home Screen»
+хийж нүүр дэлгэцээс нээсэн үед л ажиллана. Мэдэгдэл HTTPS (Vercel) дээр ажиллана, локалд зөвхөн localhost дээр.

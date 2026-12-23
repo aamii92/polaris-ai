@@ -7,6 +7,7 @@ Hallucination шалгалт: хариултад орсон тоо бүр JSON �
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 
 CLASS_MN = {0: "Хэвийн", 1: "Дунд ган", 2: "Хүнд ган"}
@@ -99,6 +100,17 @@ def _weather_line(f: dict) -> str:
         line += f" Ойрын 5 хоногт {kind} орно гэж таамаглаж байна (нийт {w['precip_total_next_5_days_mm']} мм{extra})."
     elif days:
         line += " Ойрын 5 хоногт хур тунадас орохгүй гэж таамаглаж байна."
+    alerts = w.get("alerts_next_16_days") or []
+    if alerts:
+        parts = []
+        for a in alerts[:4]:
+            m, dd = int(a["date"][5:7]), int(a["date"][8:10])
+            detail = (f", {a['snow_cm']} см цас" if a.get("snow_cm") else "") + (f", салхи {a['wind_ms']} м/с" if a.get("wind_ms") else "") \
+                + (f", {a['min_c']}°C" if a.get("min_c") is not None else "") + (f", {a['max_c']}°C" if a.get("max_c") is not None else "")
+            parts.append(f"{m}-р сарын {dd}: {a['type']}{detail}" + ("" if a["reliable"] else " (өөрчлөгдөж болно)"))
+        line += "\n\n**⚠️ Ирэх 16 хоногийн сэрэмжлүүлэг:** " + "; ".join(parts) + ". Албан ёсны мэдээг ЦУОШГ-аас тодруулна уу."
+    elif w.get("alerts_next_16_days") is not None:
+        line += " Ирэх 16 хоногт цасан шуурга, хүчтэй хүйтрэл таамаглагдаагүй байна."
     return line
 
 
@@ -122,20 +134,100 @@ def _fallback_text(f: dict) -> str:
     return "\n\n".join(lines)
 
 
+GEMINI_STATUS = {"last_ok": None, "last_error": None, "model_used": None}   # /api/health-д харуулна (key хэзээ ч харагдахгүй)
+
+
+class GeminiError(RuntimeError):
+    pass
+
+
+# Үндсэн загвар ачаалалтай (503), квот дууссан (429) эсвэл олдохгүй (404) бол дараагийн загвар руу шилжинэ
+FALLBACK_MODELS = ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+_RETRY_CODES = {404, 429, 500, 503}
+
+
+_COOLDOWN_SEC = 600          # 503/429 өгсөн загварыг 10 минут алгасна
+_BAD_UNTIL: dict = {}
+
+
 def _gemini(system: str, contents: list, max_tokens: int = 800) -> str:
+    import time as _t
+    primary = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+    order = [primary] + [m for m in FALLBACK_MODELS if m != primary]
+    last_good = GEMINI_STATUS.get("model_used")
+    if last_good in order:                       # сүүлд ажилласан загварыг түрүүлж оролдоно
+        order = [last_good] + [m for m in order if m != last_good]
+    now = _t.time()
+    ready = [m for m in order if _BAD_UNTIL.get(m, 0) <= now] or order
+    errors = []
+    for model in ready:
+        try:
+            text = _gemini_once(model, system, contents, max_tokens)
+            GEMINI_STATUS["model_used"] = model
+            _BAD_UNTIL.pop(model, None)
+            return text
+        except GeminiError as e:
+            errors.append(f"{model}: {e}")
+            code = getattr(e, "code", None)
+            if code in _RETRY_CODES:
+                _BAD_UNTIL[model] = _t.time() + _COOLDOWN_SEC
+                continue
+            break              # key буруу г.м. — бусад загвар ч ажиллахгүй
+    GEMINI_STATUS["last_error"] = " | ".join(errors)[:600]
+    raise GeminiError(GEMINI_STATUS["last_error"])
+
+
+def _gemini_once(model: str, system: str, contents: list, max_tokens: int) -> str:
     key = os.getenv("GEMINI_API_KEY")
-    model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+    if not key:
+        raise GeminiError("GEMINI_API_KEY тохируулаагүй байна (backend/.env эсвэл Vercel-ийн Environment Variables)")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {
         "system_instruction": {"parts": [{"text": system}]},
         "contents": contents,
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": max_tokens},
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": max(max_tokens, 4096)},
     }
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    with urllib.request.urlopen(req, timeout=40) as r:
-        data = json.loads(r.read())
-    return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"]).strip()
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            data = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="ignore")
+        try:
+            detail = json.loads(detail)["error"]["message"]
+        except Exception:
+            detail = detail[:300]
+        hint = {400: "key буруу эсвэл хүсэлт буруу", 403: "key-д эрх алга / энэ бүсэд хориглосон",
+                404: f"'{model}' загвар олдсонгүй — GEMINI_MODEL-ийг шалгана уу",
+                429: "үнэгүй хязгаар (квот) дууссан — түр хүлээх эсвэл шинэ key"}.get(e.code, "")
+        err = GeminiError(f"HTTP {e.code} {hint}: {detail}")
+        err.code = e.code
+        raise err from e
+    except (urllib.error.URLError, TimeoutError) as e:
+        err = GeminiError(f"Gemini руу холбогдож чадсангүй: {getattr(e, 'reason', e)}")
+        err.code = 503
+        raise err from e
+    cand = (data.get("candidates") or [{}])[0]
+    parts = (cand.get("content") or {}).get("parts") or []
+    text = "".join(p.get("text", "") for p in parts).strip()
+    if not text:
+        err = GeminiError(f"Gemini хоосон хариу өгсөн (finishReason={cand.get('finishReason')}, block={data.get('promptFeedback')})")
+        err.code = 500
+        raise err
+    import time as _t
+    GEMINI_STATUS["last_ok"] = _t.strftime("%Y-%m-%d %H:%M:%S")
+    GEMINI_STATUS["last_error"] = None
+    return text
+
+
+def gemini_selftest() -> dict:
+    """Богино туршилтын дуудлага — key, загвар, квот зөв эсэхийг шалгана"""
+    try:
+        t = _gemini("Зөвхөн 'OK' гэж хариул.", [{"role": "user", "parts": [{"text": "Туршилт"}]}], 50)
+        return {"ok": True, "reply": t[:40], "model_used": GEMINI_STATUS.get("model_used")}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 
 def call_gemini(facts: dict) -> str:
@@ -153,7 +245,7 @@ def _all_numbers(obj):
     elif isinstance(obj, bool):
         return
     elif isinstance(obj, (int, float)):
-        yield float(obj)
+        yield abs(float(obj))          # −22°C → текстэд "22" гэж уншигдана
     elif isinstance(obj, str):
         for m in re.findall(r"\d+(?:\.\d+)?", obj):     # огноо гэх мэт текст доторх тоо
             yield float(m)
@@ -203,6 +295,9 @@ CHAT_SYSTEM_PROMPT = """Чи "Полярис" — Монголын малчид,
    - Нүүдэл/отор асуувал: recommended_soums-аас эхний 2–3 сумыг аймаг, зай (км), эрсдэл (%), хур тунадастай нь дурд. Хоосон бол ойролцоо эрсдэл багатай сум олдсонгүй гээд байгаа газартаа бэлтгэх зөвлөгөө өг. Төгсгөлд нь "Очих газрынхаа засаг даргатай урьдчилан тохиролцоорой" гэж бич.
    - Өөр аймаг/сумын тухай асууж asked_aimags эсвэл asked_soums ирсэн бол тэр өгөгдлөөр шууд хариул.
 2.1. ӨГӨГДӨЛ-д дараах нэмэлт мэдээлэл байж болно, тэдгээрийг ЭРЧМИЙГ ашигла:
+   - live_weather.alerts_next_16_days: ирэх 16 хоногийн сэрэмжлүүлэг (цасан шуурга, их цас, хүйтний эрч, хүчтэй салхи, халуун, их бороо).
+     Цас, шуурга, хүйтэн, салхи, зуд, отор гарах цагийн талаар асуувал эхлээд үүнийг огноотой нь хэл. Хоосон бол "ирэх 16 хоногт ийм аюул таамаглагдаагүй" гэж хэл.
+     reliable = false бол "10 хоногоос хойшх тул өөрчлөгдөж болно" гэж заавал нэм.
    - live_weather: өнөөдрийн бодит цаг агаар ба 5 хоногийн таамаг. Цаг агаар, салхи, халуун, бороо, усалгаа, мал бэлчээх цагийн талаар асуувал үүнийг ашигла. Ган гачгийн таамгаас ТУСДАА гэдгийг ялга. Ойрын 5 хоногт бороо ороход ургамалд ач холбогдол багатай гэдгийг тайлбарлаж болно.
    - country_ranking: улсын хэмжээнд эрсдэлийн эрэмбэ (1 = хамгийн өндөр). aimag_summary: аймгийн бусад сумдын байдал. nearest_soums_forecast: ойролцоох сумдын таамаг.
    - pasture_vci_recent: бэлчээрийн төлөвийн сүүлийн хэдэн үеийн утга — хандлага (сайжирч/муудаж байгаа)-г хэл.
@@ -212,7 +307,8 @@ CHAT_SYSTEM_PROMPT = """Чи "Полярис" — Монголын малчид,
    Тэдгээрийг "сум", "аймаг" гэж бүү дуудаж, "дүүрэг", "хот" гэж дууд. Бусад нь "сум", "аймаг".
 2.3. УЛИРАЛ: season_today (хэрэв байвал) нь өнөөдрийн улирал. Өвөл (12–2-р сар) бол "бороо" гэж хэзээ ч бүү хэл — "цас", "цасан бүрхүүл", "хүйтэн" гэж хэл. Хавар, намар бол "бороо, цас". Зун бол "бороо".
    Ган гачгийн таамаг зөвхөн 5–9-р сард хийгддэг: model_covers_today = false бол өгөгдөл нь өмнөх ургалтын улирлынх гэдгийг товч хэлээд, одоогийн улирлын онцлогт (season_note, seasonal_focus) тохирсон зөвлөгөө өг.
-   Зуд, өвлийн цаг агаарын эрсдэлийг таамаглахгүй — ЦУОШГ-ын мэдээнд тулгуурлахыг санал болго.
+   Зудын эрсдэлийг энэ систем таамагладаггүй. Харин live_weather.alerts_next_16_days-д байгаа цасан шуурга, хүйтний сэрэмжлүүлгийг хэлж болно;
+   албан ёсны мэдээг ЦУОШГ-аас тодруулахыг сануул.
 3. Хөдөөгийн малчин, тариаланчид ойлгомжтой энгийн үгээр, "Та" гэж хүндэтгэн бич. VCI-г дурдахдаа "бэлчээрийн/ургамлын төлөв (0–100 оноо)" гэж тайлбарла.
 4. ЗӨВХӨН ӨГӨГДӨЛ-д байгаа тоо, сум, аймгийн нэрийг ашигла. Шинэ тоо, хувь, зай, огноо, сумын нэр БҮҮ зохио, тоог өөрчлөхгүй хэвээр нь бич. Нэмэх/хасах/дундажлах тооцоо бүү хий.
 5. role = "farmer" бол нүүдэл бүү дурд — усалгаа, хөрсний чийг хадгалах, тариалалт/хураалтын цаг, ургацын эрсдэлийн талаар зөвлө.
@@ -232,7 +328,8 @@ def _fallback_answer(question: str, f: dict) -> str:
     fc, now = f["forecast"], f["now"]
     at, of_ = _loc(f), _loc(f, "of")
     soum = f["soum"]
-    if f.get("live_weather") and any(w in q for w in ("цаг агаар", "цаг уур", "салхи", "хэм", "халуун", "хүйтэн", "tsag agaar", "salhi")):
+    if f.get("live_weather") and any(w in q for w in ("цаг агаар", "цаг уур", "салхи", "хэм", "халуун", "хүйтэн", "цас", "шуурга",
+                                                      "зуд", "tsag agaar", "salhi", "tsas", "shuurga")):
         return _weather_line(f)
     if f.get("role") == "herder" and any(w in q for w in ("нүү", "отор", "хаашаа", "хаа", "nuu", "otor")):
         recs = f.get("recommended_soums") or []

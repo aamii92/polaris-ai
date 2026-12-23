@@ -1,4 +1,7 @@
-const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+// Хоосон эсвэл localhost бол ижил хаягийн /api-г ашиглана — локал дээр next.config.mjs нь
+// backend (http://127.0.0.1:8000) руу дамжуулна, CORS асуудалгүй. Vercel дээр backend-ийн бүтэн хаяг өгнө.
+const RAW_API = process.env.NEXT_PUBLIC_API_URL || "";
+const BASE = (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(RAW_API) ? "" : RAW_API).replace(/\/$/, "");
 const CACHE = new Map();
 const MAX_CACHE = 80;
 
@@ -41,6 +44,11 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
+  pushKey: () => request("/api/push/key"),
+  pushSubscribe: (body) =>
+    request("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  pushUnsubscribe: (endpoint) =>
+    request("/api/push/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint }) }),
   advice: (body) =>
     request("/api/advice", {
       method: "POST",

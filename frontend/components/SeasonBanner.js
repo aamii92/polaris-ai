@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SEASONS, fmtPeriod, seasonOfMonth } from "../lib/format";
 
 /**
@@ -8,6 +8,9 @@ import { SEASONS, fmtPeriod, seasonOfMonth } from "../lib/format";
  */
 export default function SeasonBanner({ role, period }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 640) setOpen(false);   // утсанд зай хэмнэнэ
+  }, []);
   const now = new Date();
   const key = seasonOfMonth(now.getMonth() + 1);
   const s = SEASONS[key];

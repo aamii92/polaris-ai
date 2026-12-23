@@ -231,13 +231,16 @@ h4 { font-size: 14px; margin-top: 4px; }
 
 
 /* =====================================================================
-   ТЕМ: Ойн төгөлийн дэвсгэр — итгэл төрүүлсэн, дулаан, ойлгомжтой
+   ТЕМ: Зөөлөн ногоон бэлчээр — тайван, газрын зурагт саадгүй, зураггүй (0 KB)
+   Дэлгэцэд бэхлэгдсэн тусдаа давхарга: утсан дээр ч (iOS) зөв ажиллана
    ===================================================================== */
-body {
+body { background: #dceee0; min-height: 100vh; position: relative; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(6, 40, 26, .22) 0%, rgba(6, 40, 26, .34) 60%, rgba(4, 30, 20, .5) 100%),
-    url("/bg-sky.jpg") center / cover no-repeat fixed;
-  min-height: 100vh;
+    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1440 320%22 preserveAspectRatio=%22none%22%3E %3Cpath d=%22M0 170 C 160 120 300 150 430 125 C 560 100 690 140 820 118 C 980 92 1120 135 1260 112 C 1350 98 1400 110 1440 104 L1440 320 L0 320 Z%22 fill=%22%23a8d5b0%22 fill-opacity=%22.55%22/%3E %3Cpath d=%22M0 215 C 180 180 340 205 520 185 C 700 165 860 200 1040 182 C 1200 166 1330 190 1440 176 L1440 320 L0 320 Z%22 fill=%22%238cc79a%22 fill-opacity=%22.7%22/%3E %3Cpath d=%22M0 262 C 220 236 420 258 640 244 C 860 230 1060 256 1260 242 C 1350 236 1400 240 1440 238 L1440 320 L0 320 Z%22 fill=%22%236fb383%22/%3E %3C/svg%3E") bottom center / 100% 30vh no-repeat,
+    radial-gradient(ellipse at 80% 6%, rgba(255, 255, 240, .8) 0%, rgba(255, 255, 240, 0) 40%),
+    linear-gradient(180deg, #eef7f0 0%, #ddeee1 45%, #c9e5cf 75%, #b5dbbd 100%);
 }
 
 /* Дээд хэсэг: шилэн (glass) самбар */
@@ -311,12 +314,13 @@ body {
 .weather-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
 .weather-facts li { display: flex; justify-content: space-between; gap: 8px; }
 .weather-facts span { color: var(--muted); }
-.weather-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.weather-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .wday { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; text-align: center; display: grid; gap: 3px; font-size: 12px; }
-.wday-name { color: var(--muted); font-weight: 600; }
+.wday-name { color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wday-ico { font-size: 22px; }
-.wday-t b { font-size: 14px; } .wday-t span { color: var(--muted); margin-left: 4px; }
-.wday-r { color: #0369a1; }
+.wday-t { display: flex; flex-direction: column; line-height: 1.15; }
+.wday-t b { font-size: 15px; } .wday-t span { color: var(--muted); font-size: 12px; }
+.wday-r { color: #0369a1; font-size: 11px; overflow-wrap: anywhere; }
 .weather-src { margin: 0; }
 
 @media (max-width: 960px) {
@@ -346,3 +350,138 @@ body {
   border: 1px solid #cfe3d6; color: #14532d; padding: 2px 9px; border-radius: 999px; }
 .wday-r.snow { color: #1e6fa8; }
 .wday-r.none { color: #9aa7a0; }
+
+/* ---------- 16 хоногийн сэрэмжлүүлэг ---------- */
+.walerts-box { border-radius: 10px; background: #f6f8fa; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px; }
+.walerts-box.danger { background: #fdecea; }
+.walerts-title { font-size: 13px; font-weight: 700; }
+.walerts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.walerts-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; padding: 5px 8px; border-radius: 8px; }
+.walerts-list li.lvl1 { background: #fff4e5; color: #8a5300; }
+.walerts-list li.lvl2 { background: #fbe3e2; color: #a12622; font-weight: 600; }
+.wa-day { font-weight: 700; min-width: 78px; }
+.wa-far { font-size: 11px; font-weight: 400; opacity: .75; font-style: italic; }
+
+/* ---------- Товч дүгнэлт ---------- */
+.verdict { border-radius: 14px; padding: 12px 14px; border: 1px solid; display: flex; flex-direction: column; gap: 6px; }
+.verdict-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.verdict p { margin: 0; line-height: 1.5; font-size: 14px; }
+.verdict .verdict-meta { font-size: 12px; opacity: .8; }
+.legend .lg-desc { color: var(--muted); font-size: 11px; margin-left: 4px; }
+/* ---------- Анхны заавар ---------- */
+.howto { background: #fff; border: 1px solid #c7d2fe; border-radius: 14px; padding: 12px 16px; display: flex; gap: 14px; align-items: flex-start; }
+.howto-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; }
+.howto-step { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; }
+.howto-num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.howto-title { font-weight: 700; margin-bottom: 2px; }
+.howto-x { border: 0; background: #eef2ff; color: var(--accent); border-radius: 8px; padding: 6px 10px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 960px) { .howto { flex-direction: column; } .howto-steps { grid-template-columns: 1fr; } }
+.score small { font-size: 10px; font-weight: 500; color: var(--muted); }
+
+/* ---------- Нээгддэг/хаагддаг хэсэг ---------- */
+.sec { border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-weight: 700; font-size: 14px; }
+.sec > summary::-webkit-details-marker { display: none; }
+.sec-title { flex: 1; min-width: 0; }
+.sec-extra { font-weight: 400; cursor: default; }
+.sec-arrow { color: var(--muted); transition: transform .15s; }
+.sec[open] .sec-arrow { transform: rotate(180deg); }
+.sec-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.sec .weather { border: 0; padding: 0; background: none; }
+.sec .chat { margin-top: 0; }
+
+/* =====================================================================
+   УТАС (≤ 640px): толгой хэсэг жижиг, газрын зураг эхний дэлгэцэд харагдана
+   ===================================================================== */
+.lbl-short { display: none; }
+@media (max-width: 640px) {
+  .lbl-long { display: none; }
+  .lbl-short { display: inline; }
+  .app { padding: 8px 8px 84px; gap: 8px; }
+  .top { padding: 10px 12px; gap: 8px; border-radius: 14px; }
+  .brand { gap: 10px; }
+  .logo { width: 34px; height: 34px; font-size: 17px; border-radius: 10px; }
+  .brand h1 { font-size: 18px; }
+  .brand p { font-size: 12px; }
+  .nav-menu { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 3px; }
+  .nav-menu::-webkit-scrollbar { display: none; }
+  .nav-menu button { padding: 7px 10px; font-size: 13px; white-space: nowrap; flex: none; }
+  .toggles { width: 100%; display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .seg { width: 100%; }
+  .seg button { flex: 1; padding: 7px 4px; font-size: 13px; white-space: nowrap; }
+  .searchbar { flex-wrap: nowrap; gap: 6px; }
+  .searchbar .search-box { flex: 1 1 auto; min-height: 46px; flex-basis: auto; }
+  .searchbar .search-box input { font-size: 15px; padding: 11px 2px; }
+  .locate-btn { flex: none; min-height: 46px; width: 50px; padding: 0; font-size: 20px; }
+  .howto { padding: 10px 12px; gap: 8px; }
+  .howto-steps { gap: 8px; }
+  .howto-step { font-size: 13px; line-height: 1.4; gap: 8px; }
+  .howto-num { width: 22px; height: 22px; font-size: 12px; }
+  .howto-x { align-self: stretch; padding: 8px; }
+  .season-head { padding: 8px 12px; gap: 6px; }
+  .season-title { font-size: 14px; flex-basis: auto; }
+  .season-precip { display: none; }
+  .timeline { padding: 8px 10px; gap: 8px; }
+  .date-filters select { padding: 6px 6px; font-size: 13px; }
+  .timeline-meta { white-space: normal; font-size: 13px; }
+  .map, .map-wrap { min-height: 62vh; }
+  .legend { left: 8px; bottom: 8px; padding: 6px 8px; font-size: 11px; gap: 1px; }
+  .legend .lg-desc { display: none; }
+  .panel-body { padding: 12px; gap: 10px; }
+  .soum-head h2 { font-size: 20px; }
+  .cards { gap: 8px; }
+  .card { padding: 10px; }
+  .badge.big { font-size: 14px; padding: 3px 10px; }
+  .sec > summary { padding: 10px; font-size: 14px; }
+  .sec-body { padding: 0 10px 10px; }
+  .weather-icon { font-size: 38px; }
+  .weather-temp { font-size: 28px; }
+  .radius input { width: 80px; }
+  .foot { font-size: 11px; padding-bottom: 70px; }
+}
+
+.rec-main { flex: 1; min-width: 0; }
+.jump-panel { display: none; }
+@media (max-width: 960px) {
+  .jump-panel { display: block; position: fixed; left: 12px; bottom: 16px; z-index: 1100; max-width: calc(100vw - 150px);
+    border: 0; border-radius: 999px; padding: 12px 16px; background: #fff; color: var(--ink); font-weight: 700; font-size: 14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------- Миний нутаг ---------- */
+.head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.home-btn { border: 1px solid #f2c94c; background: #fffbea; color: #8a6100; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.home-btn.on { background: #f2c94c; color: #3d2c00; border-color: #e0b52f; }
+.map-chip.home { background: #fffbea; border-color: #f2c94c; color: #6b4b00; font-weight: 700; }
+.soum-head > div:first-child { min-width: 0; }
+.soum-head { min-width: 0; }
+.panel, .panel-body { min-width: 0; overflow-x: hidden; }
+@media (max-width: 640px) { .home-btn { padding: 5px 10px; font-size: 12px; } }
+@media (max-width: 640px) {
+  .map-actions { flex-wrap: wrap; gap: 4px; }
+  .map-chip { white-space: nowrap; font-size: 12px; padding: 5px 9px; }
+}
+
+/* ---------- Утасны мэдэгдлийн тохиргоо ---------- */
+.ntf { display: flex; flex-direction: column; gap: 8px; }
+.ntf-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ntf-select { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 15px; background: #fff; color: var(--ink); }
+.ntf-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.ntf-row:first-of-type { margin-top: 4px; }
+.ntf-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ntf-row b { font-size: 15px; }
+.ntf-row small { font-size: 13px; color: var(--muted); }
+.ntf-row input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ntf-check { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #b8c4bd; display: grid; place-items: center; transition: background .15s, border-color .15s; }
+.ntf-row input:checked + .ntf-check { background: var(--accent); border-color: var(--accent); }
+.ntf-row input:checked + .ntf-check::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+.ntf-row input:focus-visible + .ntf-check { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ntf-btn { margin-top: 4px; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ntf-btn:disabled { opacity: .6; cursor: default; }
+.ntf-btn.on { background: #e8f6ed; color: var(--accent); border: 1px solid #a7dbb9; }
+.ntf-btn.on span { color: var(--muted); font-weight: 500; }
+.ntf-hint { background: #fff8e6; border: 1px solid #f0dba2; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+.ntf-msg { font-size: 13px; padding: 8px 10px; border-radius: 10px; }
+.ntf-msg.ok { background: #e8f6ed; color: #14532d; }
+.ntf-msg.err { background: #fdecec; color: #8a1c1c; }
+.ntf-note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }

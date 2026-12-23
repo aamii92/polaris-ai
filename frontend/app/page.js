@@ -6,11 +6,15 @@ import { CLASSES, NO_DATA, classInfo, distanceKm, fmtDate, fmtPeriod, normalizeS
 import SoumPanel from "../components/SoumPanel";
 import FloatingChat from "../components/FloatingChat";
 import SeasonBanner from "../components/SeasonBanner";
+import HowTo from "../components/HowTo";
 
 const DroughtMap = dynamic(() => import("../components/DroughtMap"), {
   ssr: false,
   loading: () => <div className="map map-loading">Газрын зураг ачаалж байна…</div>,
 });
+
+const HOME_KEY = "polaris_home_v1";
+const ROLE_KEY = "polaris_role_v1";
 
 function parseDateParts(iso) {
   if (!iso) return { y: 0, m: 0, d: 0 };
@@ -27,6 +31,9 @@ export default function Home() {
   const [view, setView] = useState("forecast");
   const [role, setRole] = useState("herder");
   const [mapData, setMapData] = useState(null);
+  // "Миний нутаг" — хэрэглэгчийн хөтөч дээр хадгалагдана (бүртгэл шаардахгүй)
+  const [home, setHome] = useState(null); // { soum_id, soum_name, aimag_name }
+  const homeApplied = useRef(false);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedAimag, setSelectedAimag] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -40,8 +47,47 @@ export default function Home() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const searchRef = useRef(null);
+  const panelRef = useRef(null);
+  const [panelVisible, setPanelVisible] = useState(true);
+
+  // Утсан дээр самбар газрын зургийн доор байдаг — харагдахгүй үед "мэдээлэл харах" товч гаргана
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setPanelVisible(e.isIntersecting), { threshold: 0.05 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [activeTab]);
 
   const period = periods[idx];
+
+  useEffect(() => {
+    try {
+      const h = JSON.parse(localStorage.getItem(HOME_KEY) || "null");
+      if (h?.soum_id) setHome(h);
+      const r = localStorage.getItem(ROLE_KEY);
+      if (r === "herder" || r === "farmer") setRole(r);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem(ROLE_KEY, role); } catch {}
+  }, [role]);
+
+  function setHomeTo(soum) {
+    const next = { soum_id: soum.soum_id, soum_name: soum.soum_name, aimag_name: soum.aimag_name };
+    setHome(next);
+    try { localStorage.setItem(HOME_KEY, JSON.stringify(next)); } catch {}
+  }
+
+  function toggleHome(soum) {
+    const next = home?.soum_id === soum.soum_id ? null : { soum_id: soum.soum_id, soum_name: soum.soum_name, aimag_name: soum.aimag_name };
+    setHome(next);
+    try {
+      if (next) localStorage.setItem(HOME_KEY, JSON.stringify(next));
+      else localStorage.removeItem(HOME_KEY);
+    } catch {}
+  }
 
   useEffect(() => {
     api.periods()
@@ -189,6 +235,23 @@ export default function Home() {
     }
   }
 
+  // Нээх үед хадгалсан нутгийг автоматаар сонгоно (нэг удаа)
+  useEffect(() => {
+    if (homeApplied.current || !mapData) return;
+    const link = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("soum") : null;
+    if (link && mapData.some((x) => x.soum_id === link)) {
+      homeApplied.current = true;
+      selectSoumAndFocus(link);
+      try { window.history.replaceState(null, "", window.location.pathname); } catch {}
+      return;
+    }
+    if (!home || selectedId) return;
+    if (mapData.some((x) => x.soum_id === home.soum_id)) {
+      homeApplied.current = true;
+      selectSoumAndFocus(home.soum_id);
+    }
+  }, [home, mapData]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function selectAimagAndFocus(aimagObj) {
     setSelectedAimag(aimagObj.name);
     setActiveTab("map");
@@ -254,7 +317,7 @@ export default function Home() {
           <span className="logo">✦</span>
           <div>
             <h1>Polaris AI</h1>
-            <p>Ургалтын улирлын ган гачгийн эрт сэрэмжлүүлэг · 339 сум, дүүрэг</p>
+            <p>Ган гачгийн эрт сэрэмжлүүлэг · 339 сум, дүүрэг</p>
           </div>
         </div>
 
@@ -279,8 +342,8 @@ export default function Home() {
             <button className={role === "farmer" ? "on" : ""} onClick={() => setRole("farmer")}>🌾 Тариаланч</button>
           </div>
           <div className="seg" role="tablist" aria-label="Харагдац">
-            <button className={view === "now" ? "on" : ""} onClick={() => setView("now")}>Одоогийн байдал</button>
-            <button className={view === "forecast" ? "on" : ""} onClick={() => setView("forecast")}>1 сарын дараах таамаг</button>
+            <button className={view === "now" ? "on" : ""} onClick={() => setView("now")} title="Сонгосон өдрийн хиймэл дагуулын ажиглалт"><span className="lbl-long">Тухайн үеийн байдал</span><span className="lbl-short">Ажиглалт</span></button>
+            <button className={view === "forecast" ? "on" : ""} onClick={() => setView("forecast")} title="Машин сургалтын загварын ~1 сарын дараах таамаг"><span className="lbl-long">1 сарын дараах таамаг</span><span className="lbl-short">1 сарын таамаг</span></button>
           </div>
         </div>
       </header>
@@ -341,9 +404,11 @@ export default function Home() {
         )}
       </div>
         <button type="button" className="locate-btn" onClick={locateMe} disabled={locating || !mapData} title="Миний байршилд хамгийн ойр сумыг олох">
-          {locating ? "Хайж байна…" : "📍 Миний байршил"}
+          {locating ? "…" : <>📍<span className="lbl-long"> Миний байршил</span></>}
         </button>
       </section>
+
+      <HowTo role={role} />
 
       <SeasonBanner role={role} period={period} />
 
@@ -437,6 +502,11 @@ export default function Home() {
           <div className="map-wrap">
             <div className="map-toolbar">
               <div className="map-actions">
+                {home && selectedId !== home.soum_id && (
+                  <button type="button" className="map-chip home" onClick={() => selectSoumAndFocus(home.soum_id)} title="Хадгалсан нутаг руугаа буцах">
+                    ⭐ {home.soum_name}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={"map-chip" + (showAimagLabels ? " on" : "")}
@@ -465,14 +535,18 @@ export default function Home() {
             />
             <div className="legend">
               {Object.entries(CLASSES).map(([k, c]) => (
-                <div key={k}><i style={{ background: c.color }} />{c.name} <b>{counts[k]}</b></div>
+                <div key={k}><i style={{ background: c.color }} />{c.name}<span className="lg-desc">{c.desc}</span> <b>{counts[k]}</b></div>
               ))}
               <div><i style={{ background: NO_DATA.color }} />{NO_DATA.name}</div>
             </div>
           </div>
-          <aside className="panel">
+          <aside className="panel" ref={panelRef}>
             <SoumPanel
               detail={detail}
+              homeId={home?.soum_id}
+              onToggleHome={toggleHome}
+              onSetHome={setHomeTo}
+              soums={mapData}
               loading={detailLoading}
               role={role}
               radiusKm={radiusKm}
@@ -578,6 +652,12 @@ export default function Home() {
             </div>
           </div>
         </section>
+      )}
+
+      {activeTab === "map" && selectedId && detail?.soum && !panelVisible && (
+        <button type="button" className="jump-panel" onClick={() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          📋 {detail.soum.soum_name} · мэдээлэл ↓
+        </button>
       )}
 
       <FloatingChat period={period} role={role} radiusKm={radiusKm} open={chatOpen} setOpen={setChatOpen} />

@@ -18,6 +18,7 @@ from data import get_store, DataSourceError
 from recommend import recommend, DEFAULT_RADIUS_KM, risk_score
 from context import build_context
 from advisor import advise, chat, run_chat, build_facts, CLASS_MN, SUGGESTED_QUESTIONS
+from push import PushError, public_key as push_public_key, subscribe as push_subscribe, unsubscribe as push_unsubscribe
 from general import general_facts, general_fallback, find_mentions, GENERAL_PROMPT, GENERAL_SUGGESTIONS
 
 app = FastAPI(title="Polaris AI API", version="0.1")
@@ -34,6 +35,11 @@ def data_source_error(_, exc: DataSourceError):
     return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
+@app.exception_handler(PushError)
+def push_error(_, exc: PushError):
+    return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
+
+
 MAP_FIELDS = ["soum_id", "soum_name", "aimag_name", "center_lat", "center_lon", "vci", "class_now",
               "pred_class", "p_severe", "p_moderate", "p30_pct_of_normal", "low_reliability", "target_date"]
 
@@ -47,8 +53,16 @@ def _find(year: int, doy: int, soum_id: str):
 
 
 @app.get("/api/health")
-def health():
-    return {"ok": True}
+def health(check_gemini: bool = False):
+    """check_gemini=true бол Gemini-г богино туршилтаар шалгана (key хэзээ ч харагдахгүй)"""
+    from advisor import GEMINI_STATUS, gemini_selftest
+    out = {"ok": True,
+           "gemini": {"key_set": bool(os.getenv("GEMINI_API_KEY")),
+                      "model": os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
+                      "last_ok": GEMINI_STATUS["last_ok"], "last_error": GEMINI_STATUS["last_error"]}}
+    if check_gemini:
+        out["gemini"]["selftest"] = gemini_selftest()
+    return out
 
 
 @app.get("/api/periods")
@@ -161,3 +175,31 @@ def chat_endpoint(req: ChatRequest):
     res = chat(origin, recs, req.role, q, history, hist, extra_facts=extra or None)
     res.pop("facts", None)
     return res
+
+
+# ---------------- Утасны мэдэгдэл (Web Push) ----------------
+class PushSubscribeRequest(BaseModel):
+    subscription: dict
+    soum_id: str
+    drought: bool = True
+    weather: bool = True
+    role: str = "herder"
+
+
+class PushUnsubscribeRequest(BaseModel):
+    endpoint: str
+
+
+@app.get("/api/push/key")
+def push_key():
+    return {"public_key": push_public_key()}
+
+
+@app.post("/api/push/subscribe")
+def push_subscribe_endpoint(req: PushSubscribeRequest):
+    return push_subscribe(req.subscription, req.soum_id, req.drought, req.weather, req.role)
+
+
+@app.post("/api/push/unsubscribe")
+def push_unsubscribe_endpoint(req: PushUnsubscribeRequest):
+    return push_unsubscribe(req.endpoint)
