@@ -9,7 +9,7 @@ export const metadata = {
   appleWebApp: { capable: true, title: "Polaris AI", statusBarStyle: "default" },
 };
 
-export const viewport = { themeColor: "#173f32", width: "device-width", initialScale: 1 };
+export const viewport = { themeColor: "#587960", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }) {
   return (

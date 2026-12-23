@@ -1,6 +1,9 @@
 /* Dashboard layout and component theme. The operational map colors live in lib/format.js. */
 :root {
-  --forest: #173f32;
+  --forest: #176436;
+  --header-green: #587960;
+  --action-green: #15803d;
+  --header-hover: #476d52;
   --forest-light: #e9f1eb;
   --shadow: 0 2px 5px rgb(24 54 37 / 5%);
 }
@@ -11,18 +14,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 button:disabled { cursor: not-allowed; }
 .app { max-width: 1590px; gap: 14px; padding: 16px 24px 28px; }
-.top { background: var(--forest); color: #fff; border-radius: 14px; padding: 13px 20px; gap: 16px; }
+.top { background: var(--header-green); color: #fff; border-radius: 14px; padding: 13px 20px; gap: 16px; }
 .brand { gap: 10px; }
-.logo { width: 40px; height: 40px; background: #386b50; color: #f2f8df; border-radius: 11px; }
+.logo { width: 40px; height: 40px; background: linear-gradient(135deg, #15803d, #0f766e); color: #fff; border-radius: 11px; }
 .brand h1 { font-size: 21px; letter-spacing: -.04em; }
-.brand p { color: #d1e0d6; font-size: 12px; }
+.brand p { color: #fff; font-size: 12px; }
 .nav-menu { background: transparent; border: 0; gap: 4px; padding: 0; }
-.nav-menu button { color: #d6e7dc; font-weight: 600; padding: 10px 14px; border-radius: 8px; }
-.nav-menu button:hover { background: #285443; color: #fff; }
+.nav-menu button { color: #fff; font-weight: 600; padding: 10px 14px; border-radius: 8px; }
+.nav-menu button:hover { background: var(--header-hover); color: #fff; }
 .nav-menu button.on { background: #e9f1eb; color: var(--forest); }
-.notify-trigger { border: 1px solid #638574; background: transparent; color: #fff; border-radius: 9px;
+.notify-trigger { border: 1px solid #a9c3ad; background: transparent; color: #fff; border-radius: 9px;
   padding: 9px 13px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; font-weight: 600; }
-.notify-trigger:hover { background: #285443; }
+.notify-trigger:hover { background: var(--header-hover); }
 .bell-icon { display: inline-block; width: 13px; height: 13px; border: 1.7px solid currentColor;
   border-radius: 7px 7px 3px 3px; position: relative; flex: none; margin: 0 3px 3px; }
 .bell-icon::after { content: ""; position: absolute; height: 3px; width: 4px; bottom: -5px; left: 3px; border-radius: 0 0 4px 4px; background: currentColor; }
@@ -41,7 +44,7 @@ button:disabled { cursor: not-allowed; }
 .searchbar .search-box input { padding: 10px 5px; font-size: 15px; }
 .search-ico { width: 14px; height: 14px; border: 1.7px solid #68796d; border-radius: 50%; position: relative; flex: none; margin: 0 9px 2px 0; }
 .search-ico::after { content: ""; position: absolute; width: 6px; height: 1.7px; background: #68796d; right: -5px; bottom: -2px; transform: rotate(45deg); }
-.search-drop { box-shadow: 0 12px 30px #173f3220; z-index: 1200; }
+.search-drop { box-shadow: 0 12px 30px #17643620; z-index: 1200; }
 .search-item { min-height: 42px; }
 .search-item:hover, .search-item:focus-visible { background: var(--forest-light); }
 .locate-btn { border: 1px solid #c6d4c8; background: #fff; color: var(--forest); border-radius: 10px; min-height: 45px;
@@ -103,8 +106,8 @@ button:disabled { cursor: not-allowed; }
 .region-link { background: transparent; color: var(--forest); border: 0; padding: 5px 0; font-weight: 700; text-align: left; }
 .region-link:hover { text-decoration: underline; }
 .foot { color: var(--muted); background: transparent; padding: 8px 0 14px; font-size: 12px; line-height: 1.6; }
-.fab, .fchat-head { background: var(--forest); }
-.fab { box-shadow: 0 4px 16px #173f3233; }
+.fab, .fchat-head { background: linear-gradient(135deg, var(--action-green), #0f766e); }
+.fab { box-shadow: 0 4px 16px #15803d33; }
 .howto { border-color: var(--line); box-shadow: var(--shadow); }
 .howto-x { background: var(--forest-light); }
 .notify-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line);
@@ -130,7 +133,7 @@ button:disabled { cursor: not-allowed; }
 .ntf-check { display: block; width: 44px; height: 26px; border-radius: 20px; border: 1px solid #9caaa0; background: #ccd5cd; position: relative; }
 .ntf-check::after, .ntf-row input:checked + .ntf-check::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; transform: none; transition: transform .15s; }
 .ntf-row input:checked + .ntf-check::after { transform: translateX(18px); }
-.ntf-btn { min-height: 44px; border-radius: 9px; background: var(--forest); }
+.ntf-btn { min-height: 44px; border-radius: 9px; background: var(--action-green); }
 .ntf-btn.on { color: #983b36; border: 1px solid #e5c1be; background: #fff8f7; }
 .ntf-note { font-size: 12px; line-height: 1.55; padding-top: 3px; }
 @media (min-width: 961px) {
