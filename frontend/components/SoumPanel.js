@@ -3,6 +3,7 @@ import { classInfo, fmtDate, pct, regionLabel, regionShort, isCapital } from "..
 import VciChart from "./VciChart";
 import ChatBox from "./ChatBox";
 import WeatherCard from "./WeatherCard";
+import FarmerInsights, { FieldPlanner } from "./FarmerInsights";
 import { droughtTiming, fmtDateTimeMn, MAX_SAVED } from "../lib/offlineDb";
 
 function Badge({ cls, big }) {
@@ -21,11 +22,7 @@ const VERDICT = {
     1: ["🟡", "Бэлчээр сийрэгжиж болзошгүй", "дунд зэргийн ган болж болзошгүй. Бэлчээрээ ээлжлэн ашиглаж, ус, өвс тэжээлийн нөөцөө шалгаарай."],
     0: ["🟢", "Бэлчээр хэвийн байх төлөвтэй", "гангийн эрсдэл бага байна. Онцгой арга хэмжээ шаардлагагүй, бэлчээрээ хэвийн ашиглана уу."],
   },
-  farmer: {
-    2: ["🔴", "Ургацад эрсдэлтэй", "хүнд ган болох магадлал өндөр байна. Усалгааг эрт өглөө эсвэл орой хийж, хөрсний чийгээ хадгалах арга хэмжээ аваарай."],
-    1: ["🟡", "Хөрсний чийгийг анхаарах", "дунд зэргийн ган болж болзошгүй. Хөрсний чийгийг ажиглаж, усалгаагаа урьдчилан төлөвлөөрэй."],
-    0: ["🟢", "Ургамал өсөхөд таатай", "гангийн эрсдэл бага байна. Ургамлын өсөлтөд таатай нөхцөл хүлээгдэж байна."],
-  },
+
 };
 
 /** Нээгддэг/хаагддаг хэсэг — самбарыг богино байлгана */
@@ -133,7 +130,7 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
     return (
       <div className="panel-empty">
         <span className="empty-pin" aria-hidden="true">⌖</span>
-        <h3>Нутгийн мэдээлэл</h3>
+        <h3>{role === "farmer" ? "Тариалангийн нутгаа сонгоно уу" : "Нутгийн мэдээлэл"}</h3>
         <p className="muted">Дээрх хайлтаар эсвэл газрын зураг дээрх сум, дүүрэг дээр дарж ган гачгийн эрсдэл, сонгосон үеийн таамаг, өнөөдрийн цаг агаар
           {role === "herder" ? ", нүүж болох ойролцоох сумдыг" : ""} харна.</p>
         <p className="muted small">💡 «📍 Миний байршил» товчоор хамгийн ойр сумаа шууд олж болно.</p>
@@ -181,6 +178,7 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
 
       <OfflineControls s={s} saved={savedOffline} busy={offlineBusy} msg={offlineMsg} onSave={onSaveOffline} onDelete={onDeleteOffline} />
 
+      {role === "farmer" ? <FarmerInsights soum={s} /> : <>
       <Verdict s={s} role={role} />
 
       <div className="cards">
@@ -198,7 +196,9 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         </div>
       </div>
 
-      {(detail.livestock || role === "herder") && (
+      </>}
+
+      {role === "herder" && (
         <Section title={`🐄 Малын тоо${detail.livestock?.year ? ` · ${detail.livestock.year}` : ""}`} defaultOpen={role === "herder"}>
           <LivestockCard ls={detail.livestock} />
         </Section>
@@ -208,11 +208,17 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         <WeatherCard soumId={s.soum_id} aimag={s.aimag_name} lat={s.center_lat} lon={s.center_lon} name={s.soum_name} hideTitle />
       </Section>
 
+      {role === "farmer" && (
+        <Section title="Усалгааны тооцоолуур" defaultOpen>
+          <FieldPlanner key={s.soum_id} soumId={s.soum_id} />
+        </Section>
+      )}
+
       <button type="button" className="panel-notify" onClick={onOpenNotifications}>
         <span className="bell-icon" aria-hidden="true" /> Мэдэгдлийн тохиргоо <span aria-hidden="true">›</span>
       </button>
 
-      <Section title={`📈 Бэлчээрийн төлөвийн явц · ${s.year}`}>
+      <Section title={`📈 ${role === "farmer" ? "Ургамлын төлөвийн явц" : "Бэлчээрийн төлөвийн явц"} · ${s.year}`}>
         <VciChart history={detail.history} currentDoy={s.doy} />
       </Section>
 
