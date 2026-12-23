@@ -4,7 +4,6 @@ import VciChart from "./VciChart";
 import ChatBox from "./ChatBox";
 import WeatherCard from "./WeatherCard";
 import FarmerInsights, { FieldPlanner } from "./FarmerInsights";
-import RiskExplanation from "./RiskExplanation";
 import { droughtTiming, fmtDateTimeMn, MAX_SAVED } from "../lib/offlineDb";
 
 function Badge({ cls, big }) {
@@ -197,7 +196,6 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         </div>
       </div>
 
-      <RiskExplanation key={`${s.soum_id}-${s.date}`} soum={s} />
       </>}
 
       {role === "herder" && (

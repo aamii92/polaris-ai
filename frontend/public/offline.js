@@ -3,7 +3,7 @@
 import { listLocations, getDrought, getWeather, deleteLocation, isSupported } from "./offline-db.js";
 import {
   classOf, todayUB, addDays, fmtDateMn, fmtShortMn, fmtDateTimeMn, pctText, numText,
-  weatherView, droughtTiming, describeWeather, RELIABLE_DAYS, riskObservationRows, RISK_EXPLANATION_NOTE, farmerMetrics, FARM_PLAN_KEY, parseFarmPlan, irrigationVolume, formatVolume,
+  weatherView, droughtTiming, describeWeather, RELIABLE_DAYS, farmerMetrics, FARM_PLAN_KEY, parseFarmPlan, irrigationVolume, formatVolume,
 } from "./offline-core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -234,15 +234,6 @@ async function select(id) {
         kv("Хүнд ган", pctText(d.p_severe, 100)),
         kv("Дунд ган", pctText(d.p_moderate, 100)),
         kv("Хэвийн", pctText(d.p_normal, 100)))));
-    main.append(el("details", { class: "risk-explanation" },
-      el("summary", {}, "Яагаад ийм эрсдэлтэй байна вэ?"),
-      el("div", { class: "explain-body" },
-        el("p", {}, el("b", {}, "Таамаг: " + classOf(d.pred_class).name), " · " + fmtDateMn(d.target_date)),
-        el("p", { class: "muted small" }, "Таамагт ашигласан ажиглалтын зарим үзүүлэлт · " + fmtDateMn(d.date)),
-        el("dl", { class: "explain-factors" }, riskObservationRows(d).map(row =>
-          el("div", {}, el("dt", {}, row.label), el("dd", {}, el("b", {}, row.value), el("span", {}, row.context))))),
-        el("p", { class: "muted small" }, "Хур тунадас: дундаж = 100%. σ: дунджаас зөрсөн стандарт хазайлт."),
-        el("p", { class: "muted small" }, RISK_EXPLANATION_NOTE))));
     if (d.low_reliability === 1) main.append(el("p", { class: "note" }, "Говийн бүс: ургамал сийрэг тул VCI-ийн найдвар бага."));
     if (farmer) {
       main.append(el("h3", {}, "Хөрс ба цаг уурын ажиглалт"),

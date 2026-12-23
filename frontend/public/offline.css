@@ -81,13 +81,3 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 12px 40px; display: flex;
   .brand p { display: none; }
   .d-head h2 { font-size: 20px; }
 }
-
-.risk-explanation { margin-top: 10px; border: 1px solid #d5e5d9; border-radius: 9px; background: #f4f9f4; }
-.risk-explanation > summary { cursor: pointer; padding: 10px 12px; font-size: 14px; font-weight: 650; color: #176436; }
-.explain-body { padding: 0 12px 12px; font-size: 13px; }
-.explain-body p { margin: 8px 0; }
-.explain-factors { margin: 0; }
-.explain-factors > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid #dce7df; }
-.explain-factors dt { font-weight: 600; min-width: 0; }
-.explain-factors dd { margin: 0; text-align: right; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.explain-factors dd span { color: var(--muted); font-size: 12px; }

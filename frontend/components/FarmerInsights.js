@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { classInfo } from "../lib/format";
-import RiskExplanation from "./RiskExplanation";
 import { farmerMetrics, todayUB, FARM_CROPS, FARM_PLAN_KEY, irrigationVolume, parseFarmPlan, formatVolume } from "../lib/offlineDb";
 
 const textColors = { 0: "#176436", 1: "#855800", 2: "#a12622" };
@@ -35,7 +34,6 @@ export default function FarmerInsights({ soum: s }) {
           ))}
         </div>
       </div>
-      <RiskExplanation key={`${s.soum_id}-${s.date}`} soum={s} />
       <h4>Хөрс ба цаг уурын ажиглалт</h4>
       <div className="farm-duo">
         {farmerMetrics(s).map((m) => (

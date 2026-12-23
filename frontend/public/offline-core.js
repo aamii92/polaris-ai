@@ -227,19 +227,3 @@ export function parseFarmPlan(raw) {
   } catch { return null; }
 }
 export const formatVolume = (v) => new Intl.NumberFormat("mn-MN", { maximumFractionDigits: 3 }).format(v);
-
-// Сонгосон үеийн ажиглалтыг тайлбарлана. Энэ нь SHAP, загварын локал хувь нэмэр биш.
-export function riskObservationRows(s = {}) {
-  const source = s || {};
-  const v = source.vci;
-  const valid = finite(v) && v >= 0 && v <= 100;
-  const vci = {
-    key: "vci",
-    label: "Ургамлын төлөв (VCI)",
-    value: valid ? `${Number(v.toFixed(2))}/100` : "—",
-    context: valid ? classOf(v < 20 ? 2 : v <= 40 ? 1 : 0).name : "Мэдээлэл алга",
-  };
-  return [vci, ...farmerMetrics(source).filter(m => m.key !== "p90")];
-}
-
-export const RISK_EXPLANATION_NOTE = "Загвар олон үзүүлэлтийг хамтатган тооцдог. Энд ажиглагдсан нөхцөлийг харуулсан; нэг бүрийн таамагт оруулсан нөлөөг (SHAP) тооцоогүй.";

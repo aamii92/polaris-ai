@@ -271,4 +271,4 @@ python scripts/export_ui_metrics.py
 python scripts/export_ui_metrics.py --check
 ```
 
-`reports/metrics.md` болон `frontend/lib/modelEvaluation.json`-г хамтад нь commit/push хийнэ. Скрипт нь тайланг л хөрвүүлнэ, загварыг дахин сургахгүй. Сумын «Яагаад ийм эрсдэлтэй байна вэ?» тайлбар нь сонгосон үеийн бодит ажиглалтын үзүүлэлтүүд; SHAP эсвэл тухайн таамгийн локал хувь нэмэр биш.
+`reports/metrics.md` болон `frontend/lib/modelEvaluation.json`-г хамтад нь commit/push хийнэ. Скрипт нь тайланг л хөрвүүлнэ, загварыг дахин сургахгүй.
