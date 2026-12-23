@@ -6,7 +6,7 @@
  *  Gemini) хүсэлтийг ОГТ cache хийхгүй — тэдгээр нь шууд сүлжээгээр явна. Ингэснээр Next.js dev горим,
  *  production build, Vercel deploy-той зөрчилдөхгүй. Шинэ хувилбар гаргахдаа VERSION-ийг ахиулна.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC_CACHE = `polaris-static-${VERSION}`;
 const GEO_CACHE = "polaris-geo-v1";
 const KEEP = [STATIC_CACHE, GEO_CACHE];

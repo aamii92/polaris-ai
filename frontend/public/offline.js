@@ -3,7 +3,7 @@
 import { listLocations, getDrought, getWeather, deleteLocation, isSupported } from "./offline-db.js";
 import {
   classOf, todayUB, addDays, fmtDateMn, fmtShortMn, fmtDateTimeMn, pctText, numText,
-  weatherView, droughtTiming, describeWeather, RELIABLE_DAYS,
+  weatherView, droughtTiming, describeWeather, RELIABLE_DAYS, farmerMetrics, FARM_PLAN_KEY, parseFarmPlan, irrigationVolume, formatVolume,
 } from "./offline-core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -204,6 +204,11 @@ async function select(id) {
   const loc = state.locs.find((l) => l.soum_id === id);
   const [d, w] = await Promise.all([getDrought(id).catch(() => null), getWeather(id).catch(() => null)]);
   const today = todayUB();
+  let farmer = false, plan = null;
+  try {
+    farmer = localStorage.getItem("polaris_role_v1") === "farmer";
+    if (farmer) plan = parseFarmPlan(localStorage.getItem(FARM_PLAN_KEY + id));
+  } catch {}
   const box = $("detail");
   box.replaceChildren();
   box.hidden = false;
@@ -221,7 +226,7 @@ async function select(id) {
     main.append(el("div", { class: "grid2" },
       el("div", { class: "stat" },
         el("div", { class: "lbl" }, `Ажиглалт · ${fmtDateMn(d.date)}`), badge(d.class_now),
-        kv("Бэлчээрийн төлөв (VCI)", d.vci == null ? "—" : `${Math.round(d.vci)}/100`),
+        kv(farmer ? "Ургамлын төлөв (VCI)" : "Бэлчээрийн төлөв (VCI)", d.vci == null ? "—" : `${Math.round(d.vci)}/100`),
         kv("Хур тунадас, 30 хоног", pctText(d.p30_pct_of_normal)),
         kv("Хур тунадас, 90 хоног", pctText(d.p90_pct_of_normal))),
       el("div", { class: "stat" },
@@ -230,13 +235,26 @@ async function select(id) {
         kv("Дунд ган", pctText(d.p_moderate, 100)),
         kv("Хэвийн", pctText(d.p_normal, 100)))));
     if (d.low_reliability === 1) main.append(el("p", { class: "note" }, "Говийн бүс: ургамал сийрэг тул VCI-ийн найдвар бага."));
-    main.append(el("h3", {}, `📈 Бэлчээрийн төлөвийн явц · ${d.year ?? ""}`), vciChart(d.history));
+    if (farmer) {
+      main.append(el("h3", {}, "Хөрс ба цаг уурын ажиглалт"),
+        el("div", { class: "grid2" }, farmerMetrics(d).map(m => el("div", { class: "stat" },
+          el("div", { class: "lbl" }, m.label), el("b", {}, m.value), el("div", { class: "muted small" }, m.context)))),
+        el("p", { class: "muted small" }, "Хөрсний чийг, температур: дунджаас зөрсөн стандарт хазайлт (σ), чийгийн хувь эсвэл °C биш. Сумын түвшний мэдээлэл, талбайн хэмжилт биш."));
+    }
+    main.append(el("h3", {}, `📈 ${farmer ? "Ургамлын төлөвийн явц" : "Бэлчээрийн төлөвийн явц"} · ${d.year ?? ""}`), vciChart(d.history));
     main.append(el("p", { class: "muted small" }, "Хур тунадасны хувь нь олон жилийн дундажтай харьцуулсан хэмжээ (100% = хэвийн)."));
   }
   box.append(main);
   box.append(weatherSection(w, today));
 
-  if (d?.recommendations?.length) {
+  if (farmer && plan) {
+    box.append(el("section", { class: "card" }, el("h2", {}, "Хадгалсан усалгааны төлөвлөгөө"),
+      kv("Таримал", plan.crop), kv("Талбай", plan.area + " га"), kv("Усалгааны гүн", plan.depth + " мм"),
+      kv("Тооцоолсон ус", formatVolume(irrigationVolume(plan.area, plan.depth)) + " м³"),
+      el("p", { class: "muted small" }, "Усны алдагдал тооцоогүй онолын хэмжээ. Төлөвлөгөөг үндсэн апп дээр шинэчилнэ.")));
+  }
+
+  if (!farmer && d?.recommendations?.length) {
     const rec = el("section", { class: "card" }, el("h2", {}, "🐑 Хадгалсан зөвлөмж: нүүж болох ойролцоох сумд"));
     rec.append(el("ol", { class: "recs" }, d.recommendations.slice(0, 5).map((r) =>
       el("li", {},

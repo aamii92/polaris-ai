@@ -191,3 +191,39 @@ export function describeWeather(code) {
   if (code >= 95) return ["⛈️", "Аянга цахилгаантай"];
   return ["🌡️", "—"];
 }
+
+// Сумын түвшний тариалангийн үзүүлэлтүүд. Байхгүй утгыг 0 болгож хувиргахгүй.
+const finite = (v) => typeof v === "number" && Number.isFinite(v);
+const rainMetric = (v) => finite(v) && v >= 0
+  ? { value: pctText(v), context: v < 100 ? "Дунджаас бага" : v > 100 ? "Дунджаас их" : "Дундажтай тэнцүү" }
+  : { value: "—", context: "Мэдээлэл алга" };
+const anomalyMetric = (v, negative, positive) => finite(v)
+  ? { value: `${v > 0 ? "+" : ""}${Number(v.toFixed(2))} σ`, context: v < 0 ? negative : v > 0 ? positive : "Дундажтай тэнцүү" }
+  : { value: "—", context: "Мэдээлэл алга" };
+
+export function farmerMetrics(s = {}) {
+  return [
+    { key: "p30", label: "Хур тунадас · 30 хоног", ...rainMetric(s.p30_pct_of_normal) },
+    { key: "p90", label: "Хур тунадас · 90 хоног", ...rainMetric(s.p90_pct_of_normal) },
+    { key: "soil", label: "Хөрсний чийг", ...anomalyMetric(s.swvl1_z, "Дунджаас хуурай", "Дунджаас чийглэг") },
+    { key: "temp", label: "Агаарын температур", ...anomalyMetric(s.t2m_z, "Дунджаас сэрүүн", "Дунджаас дулаан") },
+  ];
+}
+
+export const FARM_CROPS = ["Улаан буудай", "Арвай", "Төмс", "Хүнсний ногоо", "Тэжээлийн ургамал", "Бусад"];
+export const FARM_PLAN_KEY = "polaris_farmer_plan_v1:";
+export function irrigationVolume(area, depth) {
+  const parse = (v) => typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  const ha = parse(area), mm = parse(depth);
+  if (!finite(ha) || ha <= 0 || !finite(mm) || mm < 0) return null;
+  const volume = ha * mm * 10;
+  return finite(volume) ? volume : null;
+}
+export function parseFarmPlan(raw) {
+  try {
+    const p = JSON.parse(raw);
+    if (!p || !FARM_CROPS.includes(p.crop) || typeof p.area !== "string" || typeof p.depth !== "string" || irrigationVolume(p.area, p.depth) === null) return null;
+    return { crop: p.crop, area: p.area, depth: p.depth };
+  } catch { return null; }
+}
+export const formatVolume = (v) => new Intl.NumberFormat("mn-MN", { maximumFractionDigits: 3 }).format(v);

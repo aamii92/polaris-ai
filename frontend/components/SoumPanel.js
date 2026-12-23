@@ -2,7 +2,8 @@
 import { classInfo, fmtDate, pct, regionLabel, regionShort, isCapital } from "../lib/format";
 import VciChart from "./VciChart";
 import WeatherCard from "./WeatherCard";
-import { droughtTiming, fmtDateTimeMn, MAX_SAVED } from "../lib/offlineDb";
+import FarmerInsights, { FieldPlanner } from "./FarmerInsights";
+import { fmtDateTimeMn, MAX_SAVED } from "../lib/offlineDb";
 
 function Badge({ cls, big }) {
   const c = classInfo(cls);
@@ -20,11 +21,7 @@ const VERDICT = {
     1: ["🟡", "Бэлчээр сийрэгжиж болзошгүй", "дунд зэргийн ган болж болзошгүй. Бэлчээрээ ээлжлэн ашиглаж, ус, өвс тэжээлийн нөөцөө шалгаарай."],
     0: ["🟢", "Бэлчээр хэвийн байх төлөвтэй", "гангийн эрсдэл бага байна. Онцгой арга хэмжээ шаардлагагүй, бэлчээрээ хэвийн ашиглана уу."],
   },
-  farmer: {
-    2: ["🔴", "Ургацад эрсдэлтэй", "хүнд ган болох магадлал өндөр байна. Усалгааг эрт өглөө эсвэл орой хийж, хөрсний чийгээ хадгалах арга хэмжээ аваарай."],
-    1: ["🟡", "Хөрсний чийгийг анхаарах", "дунд зэргийн ган болж болзошгүй. Хөрсний чийгийг ажиглаж, усалгаагаа урьдчилан төлөвлөөрэй."],
-    0: ["🟢", "Ургамал өсөхөд таатай", "гангийн эрсдэл бага байна. Ургамлын өсөлтөд таатай нөхцөл хүлээгдэж байна."],
-  },
+
 };
 
 /** Нээгддэг/хаагддаг хэсэг — самбарыг богино байлгана */
@@ -47,12 +44,12 @@ function Verdict({ s, role }) {
   const c = classInfo(s.pred_class);
   const sev = s.p_severe == null ? "—" : pct(s.p_severe * 100);
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Ulaanbaatar", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
-  const historical = s.target_date && s.target_date < today;
+  if (s.target_date && s.target_date < today) return null; // хугацаа нь өнгөрсөн таамгийг ирээдүйн мэт харуулахгүй
   return (
     <div className="verdict" style={{ background: c.soft, borderColor: c.color }}>
-      <div className="verdict-head" style={{ color: c.color }}><span aria-hidden="true">{v[0]}</span>{historical ? `Түүхэн таамаг · ${c.name}` : v[1]}</div>
+      <div className="verdict-head" style={{ color: c.color }}><span aria-hidden="true">{v[0]}</span>{v[1]}</div>
       <p>
-        {historical ? `${s.target_date}-нд ${c.name.toLowerCase()} байхаар таамагласан. Энэ нь өнөөгийн нөхцөл биш.` : `${s.target_date || fmtDate(s.target_date)} гэхэд ${s.soum_name} ${isCapital(s.aimag_name) ? "дүүрэгт" : "суманд"} ${v[2]}`}
+        {`${fmtDate(s.target_date)} гэхэд ${s.soum_name} ${isCapital(s.aimag_name) ? "дүүрэгт" : "суманд"} ${v[2]}`}
       </p>
       <div className="verdict-meta" title={`${s.year} оны ${fmtDate(s.date)}-ний хиймэл дагуулын ажиглалтад суурилсан`}>
         Хүнд гангийн магадлал {sev}{s.low_reliability === 1 ? " · говь тул найдвар бага" : ""}
@@ -61,7 +58,7 @@ function Verdict({ s, role }) {
   );
 }
 
-const LIVESTOCK = [["sheep", "🐑", "Хонь"], ["goat", "🐐", "Ямаа"], ["horse", "🐴", "Адуу"], ["cattle", "🐄", "Үхэр"], ["camel", "🐫", "Тэмээ"]];
+const LIVESTOCK = [["sheep", "🐑", "Хонь"], ["goat", "🐐", "Ямаа"], ["horse", "🐎", "Адуу"], ["cattle", "🐂", "Үхэр"], ["camel", "🐫", "Тэмээ"]];
 const nfmt = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("mn-MN").replace(/,/g, " "));
 const LOAD_COLOR = { бага: "#2f9e5b", дунд: "#b7791f", их: "#d1433f" };
 
@@ -132,7 +129,7 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
     return (
       <div className="panel-empty">
         <span className="empty-pin" aria-hidden="true">⌖</span>
-        <h3>Нутгийн мэдээлэл</h3>
+        <h3>{role === "farmer" ? "Тариалангийн нутгаа сонгоно уу" : "Нутгийн мэдээлэл"}</h3>
         <p className="muted">Дээрх хайлтаар эсвэл газрын зураг дээрх сум, дүүрэг дээр дарж ган гачгийн эрсдэл, сонгосон үеийн таамаг, өнөөдрийн цаг агаар
           {role === "herder" ? ", нүүж болох ойролцоох сумдыг" : ""} харна.</p>
         <p className="muted small">💡 «📍 Миний байршил» товчоор хамгийн ойр сумаа шууд олж болно.</p>
@@ -173,13 +170,10 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
           <span>Шинэ таамаглал авахад интернэт шаардлагатай.</span>
         </div>
       )}
-      {(() => {
-        const t = droughtTiming(s);
-        return t.note ? <div className="timing-note">ⓘ {t.note}</div> : null;
-      })()}
 
       <OfflineControls s={s} saved={savedOffline} busy={offlineBusy} msg={offlineMsg} onSave={onSaveOffline} onDelete={onDeleteOffline} />
 
+      {role === "farmer" ? <FarmerInsights soum={s} /> : <>
       <Verdict s={s} role={role} />
 
       <div className="cards">
@@ -197,8 +191,10 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         </div>
       </div>
 
-      {(detail.livestock || role === "herder") && (
-        <Section title={`🐄 Малын тоо${detail.livestock?.year ? ` · ${detail.livestock.year}` : ""}`} defaultOpen={role === "herder"}>
+      </>}
+
+      {role === "herder" && (
+        <Section title={`🐂 Малын тоо${detail.livestock?.year ? ` · ${detail.livestock.year}` : ""}`} defaultOpen={role === "herder"}>
           <LivestockCard ls={detail.livestock} />
         </Section>
       )}
@@ -207,7 +203,13 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         <WeatherCard soumId={s.soum_id} aimag={s.aimag_name} lat={s.center_lat} lon={s.center_lon} name={s.soum_name} hideTitle />
       </Section>
 
-      <Section title={`📈 Бэлчээрийн төлөвийн явц · ${s.year}`}>
+      {role === "farmer" && (
+        <Section title="Усалгааны тооцоолуур" defaultOpen>
+          <FieldPlanner key={s.soum_id} soumId={s.soum_id} />
+        </Section>
+      )}
+
+      <Section title={`📈 ${role === "farmer" ? "Ургамлын төлөвийн явц" : "Бэлчээрийн төлөвийн явц"} · ${s.year}`}>
         <VciChart history={detail.history} currentDoy={s.doy} />
       </Section>
 
