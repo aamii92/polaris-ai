@@ -466,3 +466,13 @@ h4 { font-size: 14px; margin-top: 4px; }
 @media (max-width: 640px) {
   .ls-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---------- AI туслах: сум / улсын хэмжээ сонгох ---------- */
+.fchat-scope { display: flex; gap: 6px; padding: 8px 12px 0; }
+.fchat-scope button { flex: 1; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fchat-scope button.on { background: #e8f6ed; border-color: #a7dbb9; color: #14532d; }
+@media (max-width: 640px) {
+  /* Утсан дээр товч контентыг халхлахгүй — жижиг, дугуй */
+  .fab:not(.on) { height: 48px; min-width: 48px; padding: 0 14px; }
+  .fab:not(.on) .fab-label { font-size: 14px; }
+}

@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { CLASSES, NO_DATA, classInfo, distanceKm, fmtPeriod, normalizeSearch, regionShort, unitWord } from "../lib/format";
+import { CLASSES, NO_DATA, classInfo, distanceKm, normalizeSearch, regionShort, unitWord } from "../lib/format";
 import SoumPanel from "../components/SoumPanel";
 import FloatingChat from "../components/FloatingChat";
 import SeasonBanner from "../components/SeasonBanner";
@@ -665,7 +665,6 @@ export default function Home() {
               detail={detail}
               homeId={home?.soum_id}
               onToggleHome={toggleHome}
-              onOpenNotifications={() => setNotificationsOpen(true)}
               savedOffline={detail ? savedMap[detail.soum.soum_id] : null}
               offlineBusy={offlineBusy}
               offlineMsg={offlineMsg}
@@ -688,13 +687,8 @@ export default function Home() {
             <div>
               <h2>Аймаг, хотын ган гачгийн тойм</h2>
               <p className="muted small" style={{ margin: "4px 0 0" }}>
-                {fmtPeriod(period)} · {view === "forecast" ? "1 сарын дараах таамаг" : "Одоогийн байдал"} · Аймаг дээр дарж газрын зураг руу очно
+                Аймгийн нэрэн дээр дарж газрын зураг руу очоорой
               </p>
-            </div>
-            <div className="overview-pills">
-              <span className="pill severe">Хүнд ган: <b>{mapData ? counts[2] : "—"}</b></span>
-              <span className="pill moderate">Дунд ган: <b>{mapData ? counts[1] : "—"}</b></span>
-              <span className="pill normal">Хэвийн: <b>{mapData ? counts[0] : "—"}</b></span>
             </div>
           </div>
           <div className="table-wrap">
@@ -790,7 +784,7 @@ export default function Home() {
       {activeTab === "map" && <HowTo role={role} />}
       <NotificationDialog open={notificationsOpen} onClose={() => setNotificationsOpen(false)}
         soums={mapData} defaultSoumId={home?.soum_id || selectedId} role={role} onPickHome={setHomeTo} />
-      <FloatingChat period={period} role={role} radiusKm={radiusKm} open={chatOpen} setOpen={setChatOpen} />
+      <FloatingChat period={period} role={role} radiusKm={radiusKm} soum={detail && !detail.offline ? detail.soum : null} open={chatOpen} setOpen={setChatOpen} />
 
       <footer className="foot">
         Өгөгдөл: MODIS NDVI (MOD13Q1), ERA5-Land · Загвар: Random Forest/XGBoost, VCI (Kogan) ангилал ·

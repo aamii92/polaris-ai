@@ -1,7 +1,6 @@
 "use client";
 import { classInfo, fmtDate, pct, regionLabel, regionShort, isCapital } from "../lib/format";
 import VciChart from "./VciChart";
-import ChatBox from "./ChatBox";
 import WeatherCard from "./WeatherCard";
 import { droughtTiming, fmtDateTimeMn, MAX_SAVED } from "../lib/offlineDb";
 
@@ -126,7 +125,7 @@ function OfflineControls({ s, saved, busy, msg, onSave, onDelete }) {
   );
 }
 
-export default function SoumPanel({ detail, loading, role, radiusKm, recommendationsLoading, setRadiusKm, onSelect, homeId, onToggleHome, onOpenNotifications,
+export default function SoumPanel({ detail, loading, role, radiusKm, recommendationsLoading, setRadiusKm, onSelect, homeId, onToggleHome,
   savedOffline, offlineBusy, offlineMsg, onSaveOffline, onDeleteOffline }) {
   if (loading && !detail) return <div className="panel-empty">Ачаалж байна…</div>;
   if (!detail)
@@ -208,10 +207,6 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         <WeatherCard soumId={s.soum_id} aimag={s.aimag_name} lat={s.center_lat} lon={s.center_lon} name={s.soum_name} hideTitle />
       </Section>
 
-      <button type="button" className="panel-notify" onClick={onOpenNotifications}>
-        <span className="bell-icon" aria-hidden="true" /> Мэдэгдлийн тохиргоо <span aria-hidden="true">›</span>
-      </button>
-
       <Section title={`📈 Бэлчээрийн төлөвийн явц · ${s.year}`}>
         <VciChart history={detail.history} currentDoy={s.doy} />
       </Section>
@@ -256,9 +251,6 @@ export default function SoumPanel({ detail, loading, role, radiusKm, recommendat
         </Section>
       )}
 
-      {!detail.offline && <Section title={`💬 Энэ ${isCapital(s.aimag_name) ? "дүүргийн" : "сумын"} талаар Polaris AI-аас асуух`}>
-        <ChatBox key={`${s.soum_id}-${s.year}-${s.doy}-${role}`} soum={s} role={role} radiusKm={radiusKm} compactHead />
-      </Section>}
       {role === "herder" && (
         <p className="disclaimer">⚠ Шийдвэр гаргахад туслах мэдээлэл. Отор нүүдлээс өмнө засаг захиргаа, бэлчээрийн даацыг тодруулна уу.</p>
       )}
