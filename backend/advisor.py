@@ -80,8 +80,18 @@ def build_facts(origin: dict, recs: list, role: str, history=None, n_recs: int =
             {"soum": x["soum_name"], "aimag": x.get("aimag_name"), "admin": admin_terms(x.get("aimag_name")),
              "distance_km": x["distance_km"],
              "forecast_class": CLASS_MN.get(x.get("pred_class")), "risk_pct": x["risk_pct"],
-             "rain_last_30d_pct_of_normal": x.get("rain_pct_of_normal")}
+             "rain_last_30d_pct_of_normal": x.get("rain_pct_of_normal"),
+             **({"livestock_sheep_units_per_km2": x["livestock_per_km2"], "livestock_load": x.get("livestock_level")}
+                if x.get("livestock_per_km2") is not None else {})}
             for x in recs[:n_recs]]
+    import livestock
+    ls = livestock.get(origin.get("soum_id"))
+    if ls:
+        facts["livestock"] = {"census_year": ls.get("year"), "total_head": ls.get("total"),
+                              "sheep": ls.get("sheep"), "goat": ls.get("goat"), "horse": ls.get("horse"),
+                              "cattle": ls.get("cattle"), "camel": ls.get("camel"), "yak": ls.get("yak"),
+                              "sheep_units_per_km2": None if ls.get("density") is None else round(ls["density"], 1),
+                              "load_vs_other_soums": ls.get("level")}
     return facts
 
 
@@ -258,6 +268,8 @@ _DOMAIN_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0, 14.0, 15.0, 16.0, 20
 def check_numbers(text: str, facts: dict, extra: str = "") -> dict:
     """Хариулт дахь тоо бүр JSON-д (эсвэл хэрэглэгчийн асуулт, домэйны тогтмолд) байгаа эсэх."""
     allowed = set(_all_numbers(facts)) | set(_all_numbers(extra)) | _DOMAIN_NUMBERS
+    # мянгатын тусгаарлагч ("152,300", "152 300") → 152300 (малын тоо г.м. том тоо)
+    text = re.sub(r"(?<=\d)[,\u00a0\u202f ](?=\d{3}(?!\d))", "", text)
     found = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", text)]
     bad = sorted({n for n in found if n not in allowed})
     return {"numbers_in_text": len(found), "unmatched": bad, "ok": not bad}
@@ -293,6 +305,7 @@ CHAT_SYSTEM_PROMPT = """Чи "Полярис" — Монголын малчид,
    - Хөрсний чийг/усалгаа асуувал: soil_moisture, temperature, rain_last_30d_pct_of_normal, forecast
    - Бэлчээрийн өөрчлөлт/өвс тэжээл асуувал: vci, pasture_trend_last_16d, forecast, soil_moisture
    - Нүүдэл/отор асуувал: recommended_soums-аас эхний 2–3 сумыг аймаг, зай (км), эрсдэл (%), хур тунадастай нь дурд. Хоосон бол ойролцоо эрсдэл багатай сум олдсонгүй гээд байгаа газартаа бэлтгэх зөвлөгөө өг. Төгсгөлд нь "Очих газрынхаа засаг даргатай урьдчилан тохиролцоорой" гэж бич.
+   - Малын тоо, бэлчээрийн ачаалал асуувал: livestock (ҮСХ-ны census_year оны тооллого). recommended_soums-ийн livestock_load (бага/дунд/их) нь бэлчээрийн ачааллыг харуулна — нүүх газар санал болгохдоо "мал цөөнтэй, бэлчээрийн ачаалал бага" гэж дурдаж болно. Сарлаг нь үхэрт багтдаг.
    - Өөр аймаг/сумын тухай асууж asked_aimags эсвэл asked_soums ирсэн бол тэр өгөгдлөөр шууд хариул.
 2.1. ӨГӨГДӨЛ-д дараах нэмэлт мэдээлэл байж болно, тэдгээрийг ЭРЧМИЙГ ашигла:
    - live_weather.alerts_next_16_days: ирэх 16 хоногийн сэрэмжлүүлэг (цасан шуурга, их цас, хүйтний эрч, хүчтэй салхи, халуун, их бороо).

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test tests/offline-core.test.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

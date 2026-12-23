@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1f7a45" />
+  <title>Polaris AI — Хадгалсан мэдээлэл</title>
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/offline.css" />
+</head>
+<body>
+  <header class="top">
+    <img src="/icons/icon-192.png" alt="" width="48" height="48" class="logo" />
+    <div class="brand">
+      <h1>Polaris AI</h1>
+      <p>Ган гачгийн эрт сэрэмжлүүлэг · хадгалсан мэдээлэл</p>
+    </div>
+    <span id="status" class="status off">Интернэтгүй</span>
+  </header>
+
+  <main>
+    <section id="banner" class="banner" role="status">
+      <b>📴 Интернэт холболтгүй байна. Өмнө хадгалсан мэдээллийг харуулж байна.</b>
+      <span>Шинэ таамаглал авахад интернэт шаардлагатай.</span>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>Хадгалсан сум, дүүрэг</h2>
+        <span id="count" class="muted"></span>
+      </div>
+      <div id="list" class="list"></div>
+      <p id="empty" class="empty" hidden>
+        Хадгалсан мэдээлэл алга байна. Интернэттэй үед апп-аас сумаа сонгоод
+        <b>«📥 Интернэтгүй үед харахаар хадгалах»</b> товч дарж хадгалаарай.
+      </p>
+    </section>
+
+    <section id="mapCard" class="card" hidden>
+      <h2>Газрын зураг (хадгалсан сумд)</h2>
+      <div id="map" class="map" aria-label="Хадгалсан сумдын газрын зураг"></div>
+      <div class="legend">
+        <span><i style="background:#2f9e5b"></i>Хэвийн</span>
+        <span><i style="background:#e9a722"></i>Дунд ган</span>
+        <span><i style="background:#d1433f"></i>Хүнд ган</span>
+        <span><i style="background:#d9dedb"></i>Хадгалаагүй</span>
+      </div>
+    </section>
+
+    <section id="detail" hidden></section>
+
+    <div class="actions">
+      <button type="button" id="goOnline" class="btn primary">🔄 Онлайн горимд буцах</button>
+    </div>
+    <p class="foot">Polaris AI · Таамаг тул баталгаагүй. Албан мэдээг ЦУОШГ-аас тодруулна уу.</p>
+  </main>
+
+  <script type="module" src="/offline.js"></script>
+</body>
+</html>

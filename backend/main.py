@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from data import get_store, DataSourceError
+from livestock import get as livestock_get
 from recommend import recommend, DEFAULT_RADIUS_KM, risk_score
 from context import build_context
 from advisor import advise, chat, run_chat, build_facts, CLASS_MN, SUGGESTED_QUESTIONS
@@ -90,6 +91,7 @@ def soum_detail(soum_id: str, year: int, doy: int, response: Response,
         "history": [{k: h.get(k) for k in ("doy", "date", "vci", "class_now", "pred_class", "p_severe")}
                     for h in get_store().soum_history(soum_id, year)],
         "recommendations": recommend(origin, rows, radius_km),
+        "livestock": livestock_get(soum_id),
     }
 
 

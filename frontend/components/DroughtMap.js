@@ -4,6 +4,7 @@ import L from "leaflet";
 import { MapContainer, TileLayer, GeoJSON, CircleMarker, Marker, Tooltip, Polyline, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { classInfo } from "../lib/format";
+import useNetStatus from "../lib/useNetStatus";
 
 const MONGOLIA_BOUNDS = [[41.5, 87.7], [52.2, 119.9]];
 let GEO_CACHE = null;
@@ -91,6 +92,7 @@ export default function DroughtMap({
   focusTarget,
 }) {
   const [geo, setGeo] = useState(GEO_CACHE);
+  const online = useNetStatus(); // интернэтгүй үед OSM tile-ийг нууж, зөвхөн локал хил (GeoJSON) харуулна
   const geoLayerRef = useRef(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -202,11 +204,13 @@ export default function DroughtMap({
   return (
     <MapContainer bounds={MONGOLIA_BOUNDS} className="map" zoomSnap={0.25} scrollWheelZoom preferCanvas>
       <MapController focusTarget={focusTarget} />
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url={process.env.NEXT_PUBLIC_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
-        opacity={0.55}
-      />
+      {online && (
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url={process.env.NEXT_PUBLIC_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
+          opacity={0.55}
+        />
+      )}
 
       {geo ? (
         <GeoJSON ref={geoLayerRef} data={geo} style={initialStyle} onEachFeature={onEachFeature} />

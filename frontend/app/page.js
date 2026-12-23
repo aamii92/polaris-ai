@@ -8,6 +8,9 @@ import FloatingChat from "../components/FloatingChat";
 import SeasonBanner from "../components/SeasonBanner";
 import HowTo from "../components/HowTo";
 import NotificationDialog from "../components/NotificationDialog";
+import InstallPrompt from "../components/InstallPrompt";
+import useNetStatus from "../lib/useNetStatus";
+import { listLocations, saveLocation, saveDrought, getDrought, deleteLocation, toDroughtRecord, recordToDetail, fmtShortMn } from "../lib/offlineDb";
 
 const DroughtMap = dynamic(() => import("../components/DroughtMap"), {
   ssr: false,
@@ -42,6 +45,12 @@ export default function Home() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [radiusKm, setRadiusKm] = useState(200);
   const [error, setError] = useState(null);
+  const online = useNetStatus();
+  // Offline хадгалсан сумд (IndexedDB): { soum_id: location }
+  const [savedMap, setSavedMap] = useState({});
+  const [offlineBusy, setOfflineBusy] = useState(false);
+  const [offlineMsg, setOfflineMsg] = useState(null);
+  const [detailRetry, setDetailRetry] = useState(0);
 
   const [showAimagLabels, setShowAimagLabels] = useState(true);
   const [focusTarget, setFocusTarget] = useState(null);
@@ -87,6 +96,47 @@ export default function Home() {
     try { localStorage.setItem(HOME_KEY, JSON.stringify(next)); } catch {}
   }
 
+  function reloadSaved() {
+    return listLocations()
+      .then((list) => setSavedMap(Object.fromEntries(list.map((l) => [l.soum_id, l]))))
+      .catch(() => {});
+  }
+  useEffect(() => { reloadSaved(); }, []);
+  useEffect(() => { setOfflineMsg(null); }, [selectedId]);
+
+  /** Сонгосон сумын ХАМГИЙН СҮҮЛИЙН үеийн таамгийг (харж буй үеийнхийг биш) хадгална */
+  async function saveOffline(soum) {
+    const latest = periods[periods.length - 1];
+    if (!latest) return;
+    setOfflineBusy(true); setOfflineMsg(null);
+    try {
+      const d = await api.soum(soum.soum_id, latest.year, latest.doy, radiusKm);
+      const rec = toDroughtRecord(d);
+      await saveLocation({ soum_id: rec.soum_id, soum_name: rec.soum_name, aimag_name: rec.aimag_name, center_lat: rec.center_lat, center_lon: rec.center_lon });
+      await saveDrought(rec);
+      await reloadSaved();
+      setOfflineMsg({ ok: true, text: `Хадгаллаа: ${latest.year} оны ${fmtShortMn(rec.date)}-ний ажиглалт, ${fmtShortMn(rec.target_date)}-ний таамаг, цаг агаар, зөвлөмж.` });
+    } catch (e) {
+      setOfflineMsg({ ok: false, text: e.offline ? "Хадгалахад интернэт шаардлагатай." : e.message });
+    } finally {
+      setOfflineBusy(false);
+    }
+  }
+
+  async function deleteOffline(soum) {
+    if (typeof window !== "undefined" && !window.confirm(`${soum.soum_name}-ийн offline хадгалсан мэдээллийг устгах уу?`)) return;
+    setOfflineBusy(true);
+    try {
+      await deleteLocation(soum.soum_id);
+      await reloadSaved();
+      setOfflineMsg({ ok: true, text: "Offline мэдээлэл устгагдлаа." });
+    } catch (e) {
+      setOfflineMsg({ ok: false, text: e.message });
+    } finally {
+      setOfflineBusy(false);
+    }
+  }
+
   function toggleHome(soum) {
     const next = home?.soum_id === soum.soum_id ? null : { soum_id: soum.soum_id, soum_name: soum.soum_name, aimag_name: soum.aimag_name };
     setHome(next);
@@ -124,15 +174,33 @@ export default function Home() {
     const t = setTimeout(() => {
       api.soum(selectedId, period.year, period.doy, radiusKm, ctrl.signal)
         .then((data) => { if (!ctrl.signal.aborted) setDetailResult({ key: detailKey, radiusKm, data }); })
-        .catch((e) => {
-          if (e.name !== "AbortError") { setDetailResult(null); setError(e.message); }
+        .catch(async (e) => {
+          if (e.name === "AbortError") return;
+          if (e.offline) {
+            // Интернэтгүй: хадгалсан мэдээлэл байвал түүнийг харуулна (хуучин таамаг гэдгийг самбар тэмдэглэнэ)
+            const rec = await getDrought(selectedId).catch(() => null);
+            if (ctrl.signal.aborted) return;
+            if (rec) { setDetailResult({ key: detailKey, radiusKm, data: recordToDetail(rec) }); return; }
+            setDetailResult(null);
+            setError("Интернэт холболтгүй байна. Энэ сумын offline хадгалсан мэдээлэл алга.");
+            return;
+          }
+          setDetailResult(null); setError(e.message);
         })
         .finally(() => {
           if (!ctrl.signal.aborted) setDetailLoading(false);
         });
     }, 100);
     return () => { clearTimeout(t); ctrl.abort(); };
-  }, [period, selectedId, radiusKm]);
+  }, [period, selectedId, radiusKm, detailRetry]);
+
+  // Интернэт эргэж холбогдоход хадгалсан (offline) мэдээллийг шинээр татна
+  useEffect(() => {
+    const retry = () => { if (detail?.offline) setDetailRetry((t) => t + 1); };
+    if (online) retry();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [online, detail?.offline]);
 
   // Хайлтын dropdown гадна дарахад хаах
   useEffect(() => {
@@ -428,6 +496,16 @@ export default function Home() {
       </section>
       )}
 
+      {!online && (
+        <div className="net-banner" role="status">
+          <b>📴 Интернэт холболтгүй байна. Өмнө хадгалсан мэдээллийг харуулж байна.</b>
+          <span>Шинэ таамаглал авахад интернэт шаардлагатай.</span>
+          <a href="/offline.html">Хадгалсан бүх сумаа харах →</a>
+        </div>
+      )}
+
+      <InstallPrompt />
+
       {error && (
         <div className="error" role="alert">
           {error} <button type="button" onClick={() => setError(null)} aria-label="Алдааг хаах">Хаах</button>
@@ -588,6 +666,11 @@ export default function Home() {
               homeId={home?.soum_id}
               onToggleHome={toggleHome}
               onOpenNotifications={() => setNotificationsOpen(true)}
+              savedOffline={detail ? savedMap[detail.soum.soum_id] : null}
+              offlineBusy={offlineBusy}
+              offlineMsg={offlineMsg}
+              onSaveOffline={saveOffline}
+              onDeleteOffline={deleteOffline}
               loading={!!selectedId && (!detail && (detailLoading || !error))}
               role={role}
               radiusKm={radiusKm}
@@ -671,10 +754,12 @@ export default function Home() {
               <h3>2. Ойролцоох сум санал болгох оноо</h3>
               <p>Малчин горимд сонгосон сумаас заасан радиус (50–400 км) доторх эрсдэл багатай сумдыг дараах жингээр эрэмбэлнэ:</p>
               <ul>
-                <li><b>50% — Таамагласан аюулгүй байдал:</b> Ирэх сарын хүнд/дунд гангийн эрсдэл бага байх.</li>
-                <li><b>30% — Хур тунадас:</b> Сүүлийн 30 хоногийн хур тунадас олон жилийн дундажтай харьцуулахад их байх.</li>
-                <li><b>20% — Ойрын байдал:</b> Нүүдлийн зай ойр байх.</li>
+                <li><b>40% — Таамагласан аюулгүй байдал:</b> Ирэх сарын хүнд/дунд гангийн эрсдэл бага байх.</li>
+                <li><b>25% — Хур тунадас:</b> Сүүлийн 30 хоногийн хур тунадас олон жилийн дундажтай харьцуулахад их байх.</li>
+                <li><b>20% — Бэлчээрийн ачаалал:</b> Малын тоо (хонин толгойгоор) сумын талбайд харьцуулахад бага байх. Эх сурвалж: ҮСХ-ны жил бүрийн мал тооллого.</li>
+                <li><b>15% — Ойрын байдал:</b> Нүүдлийн зай ойр байх.</li>
               </ul>
+              <p className="muted small">Хонин толгойд шилжүүлэх бод: адуу 7, үхэр 6, тэмээ 5, хонь 1, ямаа 0.9.</p>
             </div>
             <div className="guide-box">
               <h3>3. Өгөгдлийн эх сурвалж ба загвар</h3>

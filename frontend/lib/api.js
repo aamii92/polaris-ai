@@ -1,3 +1,4 @@
+import { reportNet, isNetworkError } from "./useNetStatus";
 // Хоосон эсвэл localhost бол ижил хаягийн /api-г ашиглана — локал дээр next.config.mjs нь
 // backend (http://127.0.0.1:8000) руу дамжуулна, CORS асуудалгүй. Vercel дээр backend-ийн бүтэн хаяг өгнө.
 const RAW_API = process.env.NEXT_PUBLIC_API_URL || "";
@@ -14,7 +15,19 @@ function cacheSet(key, val) {
 }
 
 async function request(path, options) {
-  const res = await fetch(BASE + path, options);
+  let res;
+  try {
+    res = await fetch(BASE + path, options);
+  } catch (e) {
+    if (e?.name !== "AbortError" && isNetworkError(e)) {
+      reportNet(false);
+      const err = new Error("Интернэт холболтгүй байна");
+      err.offline = true;
+      throw err;
+    }
+    throw e;
+  }
+  reportNet(true);
   if (!res.ok) {
     let msg = `Алдаа ${res.status}`;
     try {
