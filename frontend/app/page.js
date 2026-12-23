@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
+import ModelEvaluation from "../components/ModelEvaluation";
 import { CLASSES, NO_DATA, classInfo, distanceKm, fmtPeriod, normalizeSearch, regionShort, unitWord } from "../lib/format";
 import SoumPanel from "../components/SoumPanel";
 import FloatingChat from "../components/FloatingChat";
@@ -785,6 +786,7 @@ export default function Home() {
               </p>
             </div>
           </div>
+          <ModelEvaluation />
         </section>
       )}
 

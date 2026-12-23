@@ -261,3 +261,14 @@ python -m unittest tests/test_livestock.py   # тест
 Тааруулж чадаагүй сум гарвал `scripts/update_livestock.py`-ийн `ALIASES`-д нэмнэ. Дараа нь backend-ийг дахин
 эхлүүлж, `backend/livestock.json`-ийг commit/push хийнэ (Vercel backend файлыг өөртэйгөө deploy хийнэ).
 Эх сурвалж: Үндэсний статистикийн хороо, www.1212.mn. Тоо нь жилийн эцсийн тооллогынх — зуны отор нүүдлийг тусгахгүй.
+
+## Загварын үнэлгээний самбар шинэчлэх
+
+Аргачлалын «Загварын үнэлгээ, туршилтын үр дүн» хэсэг `reports/metrics.md` сургалтын тайлангаас гаргасан snapshot ашигладаг. Vercel-ийн frontend root тусдаа тул тайланг шинээр үүсгэх бүрд репозиторийн үндсэн хавтаснаас:
+
+```bash
+python scripts/export_ui_metrics.py
+python scripts/export_ui_metrics.py --check
+```
+
+`reports/metrics.md` болон `frontend/lib/modelEvaluation.json`-г хамтад нь commit/push хийнэ. Скрипт нь тайланг л хөрвүүлнэ, загварыг дахин сургахгүй.

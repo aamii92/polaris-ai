@@ -1,0 +1,130 @@
+{
+  "source": "reports/metrics.md",
+  "reportSha256": "3ba7ad68cc540044572981583a1e129f162513051ef9046ad01b744fd9ffabbc",
+  "selectedModel": "RF_clf_d12",
+  "severeThreshold": 0.42,
+  "validationPeriod": "Validation (2020–2022) — загвар сонголт",
+  "validation": [
+    {
+      "model": "Persistence baseline",
+      "macro_f1": 0.546,
+      "severe_recall": 0.51,
+      "severe_precision": 0.587,
+      "accuracy": 0.717
+    },
+    {
+      "model": "RF_clf_d12 (τ=0.42)",
+      "macro_f1": 0.606,
+      "severe_recall": 0.718,
+      "severe_precision": 0.605,
+      "accuracy": 0.7
+    },
+    {
+      "model": "RF_clf_d20 (τ=0.42)",
+      "macro_f1": 0.614,
+      "severe_recall": 0.702,
+      "severe_precision": 0.612,
+      "accuracy": 0.729
+    },
+    {
+      "model": "RF_reg",
+      "macro_f1": 0.568,
+      "severe_recall": 0.341,
+      "severe_precision": 0.738,
+      "accuracy": 0.735
+    },
+    {
+      "model": "XGB_clf_d4 (τ=0.42)",
+      "macro_f1": 0.602,
+      "severe_recall": 0.702,
+      "severe_precision": 0.61,
+      "accuracy": 0.692
+    },
+    {
+      "model": "XGB_clf_d6 (τ=0.40)",
+      "macro_f1": 0.596,
+      "severe_recall": 0.713,
+      "severe_precision": 0.587,
+      "accuracy": 0.699
+    },
+    {
+      "model": "XGB_reg",
+      "macro_f1": 0.573,
+      "severe_recall": 0.366,
+      "severe_precision": 0.717,
+      "accuracy": 0.739
+    }
+  ],
+  "evaluations": [
+    {
+      "period": "Test 2023–2025",
+      "rows": 9153,
+      "model": {
+        "model": "RF_clf_d12",
+        "macro_f1": 0.548,
+        "severe_recall": 0.626,
+        "severe_precision": 0.432,
+        "accuracy": 0.677
+      },
+      "baseline": {
+        "model": "Persistence baseline",
+        "macro_f1": 0.519,
+        "severe_recall": 0.452,
+        "severe_precision": 0.396,
+        "accuracy": 0.725
+      },
+      "matrix": [
+        [
+          4980,
+          1426,
+          458
+        ],
+        [
+          273,
+          560,
+          406
+        ],
+        [
+          97,
+          296,
+          657
+        ]
+      ]
+    },
+    {
+      "period": "Holdout 2026",
+      "rows": 3051,
+      "model": {
+        "model": "RF_clf_d12",
+        "macro_f1": 0.491,
+        "severe_recall": 0.421,
+        "severe_precision": 0.24,
+        "accuracy": 0.672
+      },
+      "baseline": {
+        "model": "Persistence baseline",
+        "macro_f1": 0.456,
+        "severe_recall": 0.193,
+        "severe_precision": 0.255,
+        "accuracy": 0.771
+      },
+      "matrix": [
+        [
+          1737,
+          602,
+          110
+        ],
+        [
+          132,
+          253,
+          77
+        ],
+        [
+          24,
+          57,
+          59
+        ]
+      ]
+    }
+  ]
+}
