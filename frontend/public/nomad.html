@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#587960">
+<title>Polaris Nomad AI — Соёлын аялал</title>
+<link rel="icon" href="/icons/icon-192.png"><link rel="stylesheet" href="/nomad.css">
+</head>
+<body>
+<main class="shell">
+<header class="top"><a class="brand" href="/"><span class="logo" aria-hidden="true">✦</span><span><strong>Polaris Nomad AI</strong><small>Нүүдлийн соёл · Орон нутгийн хөгжил</small></span></a><a class="back" href="/">← Гангийн мэдээлэл</a><span id="network" role="status">Холболт шалгаж байна</span></header>
+<section class="hero"><div><p class="kicker">Соёлын аялал жуулчлал</p><h1>Нүүдлийн соёлыг<br>нутгийн эзэдтэй хамт мэдэр.</h1><p>Малчин өрхийн ахуй, өв уламжлалыг суралцаж, байгальд ээлтэй аяллаа төлөвлөөрэй.</p><a class="primary" href="#planner">Аялал төлөвлөх</a></div><aside><strong>Туршилтын MVP</strong><p>Жишээ өрхүүд нь бодит захиалга биш. Өрхийн мэдээлэл, мэдлэгийн ноорог зөвхөн энэ төхөөрөмжид хадгалагдана.</p></aside></section>
+<nav class="tabs" aria-label="Соёлын аяллын цэс"><a href="#experiences">Малчин өрхийн аялал</a><a href="#knowledge">Уламжлалт мэдлэг</a><a href="#planner">AI зөвлөмж</a></nav>
+<section id="experiences" class="panel">
+<div class="section-title"><div><h2>Малчин өрхийн соёлын аялал</h2><p>Туршилтын хөтөлбөрөөс өөрт тохирохыг сонгоно уу.</p></div><a href="#host-form">Өрхийн санал нэмэх</a></div>
+<div class="filters"><label>Аймаг<select id="region"><option value="all">Бүгд</option></select></label><label>Сонирхол<select id="type"></select></label><label>Хайх<input id="search" placeholder="Ааруул, гэр, эсгий…"></label></div>
+<div id="experience-list" class="cards"></div><div id="saved" class="saved" aria-live="polite"></div>
+<details id="host-form"><summary>Малчин өрхийн аяллын санал бүртгэх (ноорог)</summary><form id="host"><div class="filters"><label>Аймаг<select name="region" required></select></label><label>Аяллын нэр<input name="title" required maxlength="80" placeholder="Жишээ: Ааруул хийх"></label><label>Үйл ажиллагаа<select name="type" required></select></label></div><label>Тайлбар<textarea name="detail" required maxlength="300" rows="3"></textarea></label><label class="check"><input type="checkbox" required> Энэ мэдээллийг өөрийн зөвшөөрлөөр ноорог болгон хадгална.</label><button class="primary">Ноорог хадгалах</button><p class="status" id="host-status" role="status"></p></form><div id="host-drafts"></div></details>
+</section>
+<section id="knowledge" class="panel"><div class="section-title"><div><h2>Уламжлалт мэдлэгийн сан</h2><p>Танин мэдэхүйн жишээ тэмдэглэл. Өв тээгчдээр нягтлуулах шаардлагатай.</p></div></div><label class="knowledge-search">Мэдлэг хайх<input id="knowledge-search" placeholder="Улирал, ноос, ёс…"></label><div class="cards" id="knowledge-list"></div>
+<details><summary>Өв соёлын мэдлэг нэмэх (ноорог)</summary><form id="story"><label>Гарчиг<input name="title" maxlength="80" required></label><label>Мэдлэг, түүх<textarea name="text" maxlength="1000" rows="4" required></textarea></label><label class="check"><input type="checkbox" required> Өөрийн эсвэл өв тээгчийн зөвшөөрөлтэй мэдээлэл бөгөөд нийтэд шууд түгээхгүй.</label><button class="primary">Ноорог хадгалах</button><p id="story-status" class="status" role="status"></p></form><div id="story-drafts"></div></details></section>
+<section id="planner" class="panel"><div class="section-title"><div><h2>AI аяллын зөвлөмж</h2><p>Сонирхол, аяллын хугацаа, байгаль орчны нөхцөлд тохируулан жишээ хөтөлбөр гаргана.</p></div></div>
+<form id="plan"><div class="filters"><label>Аймаг<select name="region" required></select></label><label>Хоног<select name="days"><option>1</option><option>2</option><option selected>3</option></select></label><label>Сонирхол<select name="interest"></select></label><label>Нөхцөл (өөрийн үнэлгээ)<select name="conditions"><option value="unknown">Тодорхойгүй</option><option value="normal">Хэвийн гэж үзэж байна</option><option value="caution">Анхаарах шаардлагатай</option></select></label></div>
+<p class="note">Шинэ цаг агаар, гангийн нөхцөлийг автоматаар шалгаагүй. <a href="/">Polaris AI-ийн гангийн зураглалыг нээх</a>. Албан ёсны мэдээ, замын нөхцөл, өрхийн зөвшөөрлийг аяллын өмнө шалгана уу.</p><button class="primary" id="generate">Аяллын төлөвлөгөө гаргах</button><p id="plan-status" class="status" role="status"></p></form>
+<div id="plan-result" aria-live="polite"></div><button id="save-plan" class="secondary" hidden>Төлөвлөгөөг офлайн хадгалах</button><div id="stored-plan"></div>
+</section>
+<footer>Polaris AI · Соёлын аялал нь малчин өрхийн сайн дурын оролцоо, байгаль хамгаалалд тулгуурлана.</footer>
+</main><script type="module" src="/nomad.mjs"></script>
+</body></html>

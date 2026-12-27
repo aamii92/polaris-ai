@@ -205,7 +205,7 @@ button:disabled { cursor: not-allowed; }
 .map-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .map-topline .map-toolbar { padding: 10px 15px 10px 0; }
 @media (max-width: 640px) {
-  .nav-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nav-menu { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .nav-menu button { font-size: 12px; line-height: 1.2; min-height: 40px; }
   .dashboard-heading p { display: none; }
   .risk-card { padding: 7px 9px; }
@@ -288,3 +288,5 @@ button:disabled { cursor: not-allowed; }
   .eval-table { font-size: 12px; }
   .eval-table th, .eval-table td { padding: 7px 3px; }
 }
+
+@media (max-width: 360px) { .nav-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

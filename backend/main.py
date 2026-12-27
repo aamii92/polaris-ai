@@ -23,9 +23,11 @@ from push import PushError, public_key as push_public_key, subscribe as push_sub
 from general import general_facts, general_fallback, find_mentions, GENERAL_PROMPT, GENERAL_SUGGESTIONS
 
 from voice import router as voice_router
+from nomad import router as nomad_router
 
 app = FastAPI(title="Polaris AI API", version="0.1")
 app.include_router(voice_router)
+app.include_router(nomad_router)
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
