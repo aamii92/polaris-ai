@@ -6,7 +6,7 @@
  *  Gemini) хүсэлтийг ОГТ cache хийхгүй — тэдгээр нь шууд сүлжээгээр явна. Ингэснээр Next.js dev горим,
  *  production build, Vercel deploy-той зөрчилдөхгүй. Шинэ хувилбар гаргахдаа VERSION-ийг ахиулна.
  */
-const VERSION = "v4";
+const VERSION = "v5";
 const STATIC_CACHE = `polaris-static-${VERSION}`;
 const GEO_CACHE = "polaris-geo-v1";
 const KEEP = [STATIC_CACHE, GEO_CACHE];
@@ -17,6 +17,10 @@ const PRECACHE = [
   "/offline.js",
   "/offline-db.js",
   "/offline-core.js",
+  "/nomad.html",
+  "/nomad.css",
+  "/nomad.mjs",
+  "/nomad-data.mjs",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/badge-72.png",
@@ -64,7 +68,7 @@ self.addEventListener("fetch", (event) => {
   // Хуудас нээх: үргэлж сүлжээ эхэлж, интернэтгүй бол offline самбар
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(async () => (await caches.match("/offline.html", { cacheName: STATIC_CACHE })) ||
+      fetch(req).catch(async () => (url.pathname === "/nomad.html" ? await caches.match("/nomad.html", { cacheName: STATIC_CACHE }) : null) || (await caches.match("/offline.html", { cacheName: STATIC_CACHE })) ||
         new Response("<h1>Интернэт холболтгүй байна</h1>", { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }))
     );
     return;

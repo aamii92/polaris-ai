@@ -411,6 +411,7 @@ export default function Home() {
           <button className={activeTab === "guide" ? "on" : ""} aria-current={activeTab === "guide" ? "page" : undefined} onClick={() => setActiveTab("guide")}>
             Аргачлал
           </button>
+          <button type="button" onClick={() => window.location.assign("/nomad.html")}>Соёлын аялал</button>
           <button className={chatOpen ? "on" : ""} aria-expanded={chatOpen} onClick={() => setChatOpen((o) => !o)}>
             AI туслах
           </button>

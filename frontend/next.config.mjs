@@ -18,7 +18,7 @@ const nextConfig = {
           { key: "Service-Worker-Allowed", value: "/" },
         ],
       },
-      ...["/offline.html", "/offline.css", "/offline.js", "/offline-db.js", "/offline-core.js"].map((source) => ({
+      ...["/offline.html", "/offline.css", "/offline.js", "/offline-db.js", "/offline-core.js", "/nomad.html", "/nomad.css", "/nomad.mjs", "/nomad-data.mjs"].map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "no-cache" }],
       })),

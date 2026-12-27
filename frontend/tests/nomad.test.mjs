@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {filterExperiences,makePlan,candidatesFor,experiences} from "../public/nomad-data.mjs";
+import {relayNomad} from "../lib/nomadProxy.mjs";
+const input={region:"Архангай",days:3,interest:"food",conditions:"normal"};
+test("Nomad filter and search",()=>{assert.equal(experiences.length,9);assert.equal(filterExperiences("Архангай").length,3);assert.equal(filterExperiences("all","craft").length,2);assert.equal(filterExperiences("all","all","ааруул")[0].id,"ark-dairy");assert.equal(filterExperiences("all","all","xyz").length,0);});
+test("Nomad fallback prefers interest, constrains region and length",()=>{const p=makePlan(input);assert.equal(p[0].id,"ark-dairy");assert.equal(p.length,3);assert.ok(p.every(x=>x.region==="Архангай"));});
+test("Nomad caution excludes outdoor and keeps free day",()=>{const p=makePlan({...input,conditions:"caution"},["ark-pasture","uv-felt","ark-ger","ark-ger"]);assert.equal(p[0].id,"ark-ger");assert.ok(p[1].indoor);assert.equal(p[2],null);});
+test("Nomad rejects invalid inputs",()=>{assert.throws(()=>makePlan({...input,days:4}));assert.throws(()=>makePlan({...input,region:"unknown"}));});
+const request=(body=input,headers={})=>new Request("http://localhost/api/nomad-plan",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+test("Nomad proxy calls fixed backend and filters fields",async()=>{const res=await relayNomad(request({...input,secret:"ignore"}),{BACKEND_URL:"https://backend.example"},async(url,opts)=>{assert.equal(url.href,"https://backend.example/api/nomad/plan");assert.deepEqual(JSON.parse(opts.body),input);return Response.json({source:"gemini",ids:["ark-ger"],secret:"ignore"});});assert.equal(res.status,200);assert.deepEqual(await res.json(),{source:"gemini",ids:["ark-ger"]});assert.equal(res.headers.get("cache-control"),"no-store");});
+test("Nomad proxy rejects bad selection and cross-site",async()=>{const fail=()=>assert.fail("must not call upstream");assert.equal((await relayNomad(request({...input,days:10}),{},fail)).status,400);assert.equal((await relayNomad(request(input,{"sec-fetch-site":"cross-site"}),{},fail)).status,403);});
+test("Nomad proxy degrades on failure and validates preview secret use",async()=>{assert.equal((await relayNomad(request(),{},()=>{throw Error();})).status,503);const env={VERCEL_ENV:"preview",NEXT_PUBLIC_VOICE_API_URL:"https://test.vercel.app",VOICE_BACKEND_BYPASS_SECRET:"test"};const res=await relayNomad(request(),env,async (url,opts)=>{assert.equal(opts.headers["x-vercel-protection-bypass"],"test");return Response.json({source:"rules",ids:["ark-dairy"]});});assert.equal(res.status,200);});
